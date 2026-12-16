@@ -54,6 +54,8 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #cmd button .hk{position:absolute;top:2px;left:4px;font:15px VT323,monospace;color:#ddd6c8;text-shadow:none}
 #cmd button .nm{font-size:12px;margin-top:2px;white-space:nowrap}
 #cmd button img:has(~small){height:30px}
+#cmd button.act{border-color:#ffc35a;color:#ffc35a;text-shadow:0 0 6px rgba(255,195,90,.5);box-shadow:0 0 8px rgba(255,195,90,.35) inset}
+#cmd button.act img{filter:drop-shadow(0 0 4px rgba(255,195,90,.6))}
 #cmd button.off img{filter:grayscale(1) brightness(.55)}
 #cmd button u{text-decoration:underline}
 #cmd button small{display:block;font:15px/1 VT323,monospace;color:#ffc35a;margin-top:2px;text-shadow:none}
@@ -1033,14 +1035,14 @@ function renderCmd() {
   else if (sel === w && menu === 'build') cmds = BUILD.map(t => ({label: DEF[t].name, key: DEF[t].key, cost: DEF[t].cost, tip: DEF[t].about, icon: t, act: () => { if (credits < DEF[t].cost) { msg('Not enough tokens.'); tone(160, .15, .04); return; } mode = 'place'; placing = t; renderCmd(); }}))
     .concat([{label: 'Back', key: 'Escape', k: 'Esc', act: () => { menu = 'main'; renderCmd(); }, tip: 'Back to the Rigger’s main commands.', icon: 'back'}]);
   else if (sel === w) cmds = [
-    {label: 'Move', key: 'M', act: () => { mode = 'move'; renderCmd(); }, tip: 'Drive somewhere. Right-clicking the ground does the same.', icon: 'move'},
+    {label: 'Move', key: 'M', act: () => { mode = 'move'; renderCmd(); }, tip: 'Drive somewhere. Right-clicking the ground does the same.', icon: 'move', active: () => !!w.task && w.task.type === 'move'},
     {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }, tip: 'Stop whatever the Rigger is doing.', icon: 'stop'},
-    {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }, tip: 'Open the build menu.', icon: 'build'},
-    {label: 'Clear', key: 'C', act: () => { mode = 'clear'; renderCmd(); }, tip: 'Clear a tree or a ruin to make room. Trees give 2 tokens of salvage, ruins 10.', icon: 'clear'}];
+    {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }, tip: 'Open the build menu.', icon: 'build', active: () => !!w.task && w.task.type === 'build'},
+    {label: 'Clear', key: 'C', act: () => { mode = 'clear'; renderCmd(); }, tip: 'Clear a tree or a ruin to make room. Trees give 2 tokens of salvage, ruins 10.', icon: 'clear', active: () => !!w.task && w.task.type === 'clear'}];
   else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel), tip: 'Tear down this unfinished building and get 75% of its tokens back.', icon: 'cancel'}];
   else if (sel && sel.type === 'vm') { const v = sel; cmds = [{label: 'Add pod', key: 'P', cost: 25, act: () => deployPod(v), tip: 'Start another pod on this VM, so it can answer one more request at a time. Up to 4 pods per VM.', icon: 'pod',
     need: () => !hasControl() ? 'Needs a Control plane' : v.hacked ? 'Patch the VM first' : v.pods.length >= 4 ? 'VM is full' : null}]; }
-  else if (sel && sel.type === 'control') cmds = [{label: autoscale ? 'Autoscale on' : 'Autoscale off', key: 'A', act: () => { autoscale = !autoscale; msg('Autoscale ' + (autoscale ? 'on.' : 'off.')); renderCmd(); }, tip: 'When on, the Control plane adds pods by itself whenever a router gets busy, at 25 tokens each.', icon: 'auto'}];
+  else if (sel && sel.type === 'control') cmds = [{label: autoscale ? 'Autoscale on' : 'Autoscale off', key: 'A', act: () => { autoscale = !autoscale; msg('Autoscale ' + (autoscale ? 'on.' : 'off.')); renderCmd(); }, tip: 'When on, the Control plane adds pods by itself whenever a router gets busy, at 25 tokens each.', icon: 'auto', active: () => autoscale}];
   else cmds = [];
   const hint = $('help'), d = placing && DEF[placing];
   hint.textContent = mode === 'place' ? 'Click to place the ' + d.name + '. ' + d.about + (connects(placing, 0, 0) !== null ? ' Blue means it will connect.' : '') + ' Right-click or Esc to cancel.'
@@ -1058,9 +1060,9 @@ function renderCmd() {
 }
 // a command whose requirement is missing is greyed out and says why; it still explains itself when pressed
 // command card icons: building sprites, and small pixel drawings for orders, all in console green
-const RAMP = ['#10280c', '#1f4a17', '#3a7a26', '#5fae3a', '#8fe36b', '#d6ff9f'];
+const RAMP0 = ['#10280c', '#1f4a17', '#3a7a26', '#5fae3a', '#8fe36b', '#d6ff9f'], YRAMP = ['#2a1e06', '#4a3510', '#7a5a14', '#b8891e', '#ffc35a', '#ffe9a8'];
 const ICON = {};
-function greenURL(src) {
+function greenURL(src, R5) {
   const W = src.width, H = src.height, d = src.getContext('2d').getImageData(0, 0, W, H).data;
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -1068,7 +1070,7 @@ function greenURL(src) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = (y * W + x) * 4; if (d[i + 3] < 128) continue;
     const l = Math.min(1, (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 200);
-    o.fillStyle = RAMP[Math.min(5, 1 + Math.floor(l * 5))]; o.fillRect(x - x0 + 1, y - y0 + 1, 1, 1);
+    o.fillStyle = R5[Math.min(5, 1 + Math.floor(l * 5))]; o.fillRect(x - x0 + 1, y - y0 + 1, 1, 1);
   }
   return c.toDataURL();
 }
@@ -1082,20 +1084,23 @@ const PIX = {
   pod: ['..#######...', '.#++++++##..', '#########+#.', '#+++++++#+#.', '#+++#+++#+#.', '#++###++#+#.', '#+++#+++#+..', '#+++++++##..', '#########...'],
   auto: ['.....#......', '....###.....', '...#####....', '.....#......', '.....#......', '.#...#...#..', '.#.#.#.#.#..', '.#.#.#.#.#..', '.#.#.#.#.#..', '##########..']
 };
-function icon(key) {
-  if (ICON[key]) return ICON[key];
+function icon(key, on) {
+  const RAMP = on ? YRAMP : RAMP0, id = key + (on ? '*' : '');
+  if (ICON[id]) return ICON[id];
   if (PIX[key]) {
     const rows = PIX[key], c = mk(Math.max(...rows.map(r => r.length)) + 2, rows.length + 2), o = c.getContext('2d');
     rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { o.fillStyle = ch === '#' ? RAMP[5] : ch === '+' ? RAMP[3] : RAMP[2]; o.fillRect(x + 1, y + 1, 1, 1); } }));
-    return ICON[key] = c.toDataURL();
+    return ICON[id] = c.toDataURL();
   }
-  return ICON[key] = greenURL(SPR[key]);
+  return ICON[id] = greenURL(SPR[key], RAMP);
 }
 function syncCmd() {
   for (const b of $('cmd').querySelectorAll('button')) {
     const c = cmds[+b.dataset.i]; if (!c) continue;
     const n = c.need ? c.need() : null, sm = b.querySelector('small');
     b.classList.toggle('off', !!n); b.setAttribute('aria-disabled', n ? 'true' : 'false');
+    const on = !n && !!(c.active && c.active());
+    if (b.classList.contains('act') !== on) { b.classList.toggle('act', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); const im = b.querySelector('img'); if (im) im.src = icon(c.icon, on); }
     if (sm) { const t = n ? 'locked' : c.cost + ' tokens', cl = !n && credits < c.cost ? 'no' : ''; if (sm.textContent !== t) sm.textContent = t; if (sm.className !== cl) sm.className = cl; }
   }
 }
