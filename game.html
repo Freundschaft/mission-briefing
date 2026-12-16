@@ -56,7 +56,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #mmbox,#pbox{display:grid;place-items:center}
 #mm{width:192px;height:144px;image-rendering:pixelated;display:block;cursor:pointer;touch-action:none}
 #info{display:flex;gap:12px;padding:10px;align-items:flex-start;overflow:hidden}
-#por{width:132px;height:132px;display:block;image-rendering:pixelated}
+#por{width:192px;height:156px;display:block;image-rendering:pixelated}
 #pt{width:96px;height:96px;flex:none;image-rendering:pixelated;background:#0c1418;border:1px solid #3a2a22}
 #iname{font:500 20px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;margin:2px 0 6px}
 #istat{margin:0;color:#b8c8d6;font-size:21px}
@@ -133,7 +133,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
       <canvas id="pt" width="64" height="64"></canvas>
       <div><p id="iname">Nothing selected</p><p id="istat"></p><div id="ibar"><i id="ibari"></i></div></div>
     </div>
-    <div class="scr" id="pbox"><canvas id="por" width="44" height="44" aria-hidden="true"></canvas></div>
+    <div class="scr" id="pbox"><canvas id="por" width="64" height="52" aria-hidden="true"></canvas></div>
     <div class="scr" id="cmd"></div>
     <p id="help"></p>
   </div>
@@ -156,6 +156,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 </div></div>
 <div id="tt" class="plate" role="tooltip"></div>
 <div id="fade"></div>
+<script src="portraits.js"></script>
 <script>
 {
 const T = 16, MW = 64, MH = 48, WW = MW * T, WH = MH * T;
@@ -1056,8 +1057,10 @@ function drawWire(key, sp, col, frac = 1) {
   const sl = Math.floor(timeT * 30) % 80 - 8; pctx.fillStyle = 'rgba(200,255,200,.18)'; pctx.fillRect(0, sl, 64, 2);
 }
 // animated portrait: OPTIMA lives in every building, the Rigger shows its own face
-const por = $('por'), qctx = por.getContext('2d');
-let porKey = null;
+const por = $('por'), qctx = por.getContext('2d'), {PW, PH} = PORTRAITS;
+let porKey = null, porMouth = 0, porMouthT = 0;
+const FACES = {};
+(async () => { for (const k of ['optima', 'sable', 'wren']) try { FACES[k] = await PORTRAITS.build(k); } catch (e) {} })();
 function drawPortrait(dt) {
   if (radio) { radio.t -= dt; if (radio.t <= 0) radio = null; }
   const key = radio ? radio.who : !sel || isObs(sel) ? null : sel === w ? 'rig' : 'optima';
@@ -1065,35 +1068,19 @@ function drawPortrait(dt) {
   optimaTalk = radio && radio.who === 'optima' ? 1 : 0;
   const talking = !!radio; rigTalk = Math.max(0, rigTalk - dt); porStatic = Math.max(0, porStatic - dt);
   const q = qctx, t = performance.now() / 1000, P = (x, y, w2, h, c) => { q.fillStyle = c; q.fillRect(x, y, w2, h); };
-  P(0, 0, 44, 44, '#04070b');
+  P(0, 0, PW, PH, '#04070b');
   const blink = (t % 4.3) < .12;
-  if (key === 'optima') {
-    for (let r = 20; r > 4; r -= 2) P(22 - r, 21 - r, r * 2, r * 2, 'rgba(63,210,255,' + (.012 * (20 - r)) + ')');
-    for (let a = 0; a < 6.283; a += .2) if (Math.floor((a + t * .8) * 2.5) % 3) P(Math.round(22 + Math.cos(a + t * .5) * 18), Math.round(21 + Math.sin(a + t * .5) * 18), 1, 1, 'rgba(120,225,255,.75)');
-    q.beginPath(); [[22, 7], [31, 11], [33, 20], [28, 30], [16, 30], [11, 20], [13, 11]].forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath();
-    q.fillStyle = '#0b1820'; q.fill(); q.strokeStyle = '#9fe8ff'; q.lineWidth = 1; q.stroke();
-    P(14, 15, 16, 6, '#102a36');
-    if (blink) { P(15, 18, 5, 1, '#e8fbff'); P(24, 18, 5, 1, '#e8fbff'); }
-    else { P(15, 17, 5, 2, '#e8fbff'); P(24, 17, 5, 2, '#e8fbff'); P(14, 16, 7, 4, 'rgba(127,230,255,.25)'); P(23, 16, 7, 4, 'rgba(127,230,255,.25)'); }
-    for (let x = 16; x < 28; x++) { const h = talking ? Math.round(Math.abs(Math.sin(x * 1.7 + t * 18)) * 2.6 * Math.random()) : 0; P(x, 25 - h, 1, 1 + h * 2, '#9fe8ff'); }
-  } else if (key === 'sable') {
-    P(0, 0, 44, 44, '#070304');
-    for (let x = 2; x < 44; x += 6) P(x, 0, 1, 44, 'rgba(255,40,40,.07)');
-    q.beginPath(); [[22, 4], [36, 21], [22, 40], [8, 21]].forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath();
-    q.fillStyle = '#120607'; q.fill(); q.strokeStyle = '#8a1a1a'; q.stroke();
-    P(10, 18, 24, 6, 'rgba(255,42,42,.16)');
-    if (blink) P(12, 21, 20, 1, '#ff2a2a'); else { P(12, 20, 20, 2, '#ff2a2a'); P(19, 20, 6, 2, '#ffb0a0'); }
-    const m = talking ? 2 + Math.round(Math.random() * 6) : 3; P(22 - m, 30, m * 2, 1, '#ff4a3a');
-  } else if (key === 'wren') {
-    P(0, 0, 44, 44, '#0a0d0c');
-    P(8, 8, 28, 36, '#2c2c34'); P(6, 18, 4, 26, '#24242c'); P(34, 18, 4, 26, '#24242c');
-    P(13, 14, 18, 22, '#b88a6a'); P(13, 14, 18, 4, '#2c2c34');
-    P(14, 17, 7, 5, '#1c2124'); P(23, 17, 7, 5, '#1c2124'); P(15, 18, 5, 3, 'rgba(110,240,140,.5)'); P(24, 18, 5, 3, 'rgba(110,240,140,.5)'); P(21, 19, 2, 1, '#4a5258');
-    P(18, 29, 8, talking && Math.random() < .6 ? 2 : 1, '#6a3c32');
-    P(10, 34, 24, 10, '#5a3a2a'); P(10, 24, 3, 6, '#2a3034'); P(11, 25, 1, 1, '#6ef08c');
-    if (Math.random() < .15) P(0, Math.random() * 44 | 0, 44, 1, 'rgba(255,74,213,.5)');
+  const fr = key && FACES[key];
+  if (fr) {
+    // the same pixel portraits as the briefing: mouth frames while talking, a blink now and then
+    if (talking) { porMouthT -= dt; if (porMouthT <= 0) { porMouthT = .11; porMouth = Math.random() < .25 ? 0 : 1 + Math.floor(Math.random() * 3); } } else porMouth = 0;
+    q.drawImage(fr[blink && !talking ? 4 : porMouth], 0, 0);
+    if (key === 'wren' && Math.random() < .12) P(0, Math.random() * PH | 0, PW, 1, 'rgba(255,74,213,.45)');
+  } else if (key && key !== 'rig') {
+    for (let i = 0; i < 200; i++) { const v = Math.random() * 120 | 0; P(Math.random() * PW | 0, Math.random() * PH | 0, 1, 1, 'rgb(' + v + ',' + v + ',' + v + ')'); }
   } else if (key === 'rig') {
-    P(0, 32, 44, 12, '#0c1014');
+    P(0, 0, PW, PH, '#070a0d'); P(0, 38, PW, 14, '#0c1014');
+    q.save(); q.translate(10, 4);
     P(30, 3, 1, 7, '#6f6f68'); P(29, 2, 3, 2, Math.floor(t * 2) % 2 ? '#e0533f' : '#5a1a14');
     P(7, 9, 30, 27, '#c9a227'); P(7, 9, 30, 2, '#ecd27a'); P(7, 31, 30, 5, '#8c6f17'); P(33, 11, 4, 20, '#a8861e');
     P(10, 14, 24, 10, '#0f1418');
@@ -1103,10 +1090,11 @@ function drawPortrait(dt) {
     const glow = rigTalk > 0 && Math.random() < .7 ? '#ff9a3a' : '#3a2a1a'; P(15, 28, 14, 3, glow);
     for (let x = 15; x < 29; x += 2) P(x, 28, 1, 3, '#1a1d20');
     P(9, 33, 3, 2, '#d9b227'); P(15, 33, 3, 2, '#d9b227'); P(21, 33, 3, 2, '#d9b227'); P(27, 33, 3, 2, '#d9b227');
+    q.restore();
   }
-  if (!key || porStatic > 0) for (let i = 0; i < (key ? 260 : 140); i++) { const v = Math.random() * (key ? 200 : 90) | 0; P(Math.random() * 44 | 0, Math.random() * 44 | 0, 1, 1, 'rgb(' + v + ',' + v + ',' + v + ')'); }
-  for (let y = 0; y < 44; y += 2) P(0, y, 44, 1, 'rgba(0,0,0,.22)');
-  const roll = Math.floor(t * 14) % 60 - 8; P(0, roll, 44, 3, 'rgba(255,255,255,.04)');
+  if (!key || porStatic > 0) for (let i = 0; i < (key ? 420 : 240); i++) { const v = Math.random() * (key ? 200 : 90) | 0; P(Math.random() * PW | 0, Math.random() * PH | 0, 1, 1, 'rgb(' + v + ',' + v + ',' + v + ')'); }
+  for (let y = 0; y < PH; y += 2) P(0, y, PW, 1, 'rgba(0,0,0,.18)');
+  const roll = Math.floor(t * 14) % 70 - 8; P(0, roll, PW, 3, 'rgba(255,255,255,.04)');
 }
 function drawInfo() {
   pctx.fillStyle = '#071008'; pctx.fillRect(0, 0, 64, 64);
