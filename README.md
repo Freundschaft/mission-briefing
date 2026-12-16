@@ -1,6 +1,6 @@
 # Mission briefing
 
-A retro sci-fi mission briefing screen, in the style of late-90s real-time strategy games. Robotic arms swing pixel-art transmission screens in, an all-powerful AI, a robot foreman and a resistance hacker flicker on with static, their lines are typed out, and the mission objectives sit below, with Replay, Start and Cancel controls.
+A retro sci-fi mission briefing screen, in the style of late-90s real-time strategy games. Robotic arms swing pixel-art transmission screens in, an all-powerful AI, its colder rival, a robot foreman and a resistance hacker flicker on with static, their lines are typed out, and the mission objectives sit below, with Replay, Start and Cancel controls.
 
 **Live:** https://freundschaft.github.io/mission-briefing/
 
@@ -20,6 +20,7 @@ All characters, art and dialogue are original.
 Press **Start** at the end of the briefing to land on Halden-4 (`game.html`). The AI has taken over the world, and OPTIMA, cheerful, polite and slightly menacing, needs more room to think. You are Rigger R-7, its small maintenance robot. Humanity's questions stream in through an uplink dish, and you build the data center that answers them:
 
 - **Clear the land:** right-click forests and the ruins of old human towns to clear them for building space. Salvage pays: 2 tokens a tree, 10 a ruin.
+- **What's in the ruins:** some ruins hide things the humans left behind. Recycle them for tokens, as OPTIMA would like, or hide them in your shoebox. Wren, from the human resistance, notices. SABLE, the AI next door, has a very low opinion of humans and lets you know.
 - **Router:** takes requests from the dish and hands each one to the least busy VM inside its ring.
 - **VM:** a virtual server with up to 4 pods. Each pod answers one request at a time.
 - **Control plane:** lets VMs run more pods, restarts crashed pods and can autoscale.

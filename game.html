@@ -36,6 +36,21 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #log p.m{color:#f0a48c}
 #log p.g{color:var(--grn)}
 #log p.w{color:#ffc35a}
+#log p.ai{color:#8fe6ff}
+#log p.sb{color:#ff6a5a}
+#log p.wr{color:#a8f0b0}
+#box{display:none;white-space:nowrap}
+#box.has{display:inline-grid}
+.ov .relic{display:flex;gap:18px;align-items:flex-start;text-align:left;margin-bottom:18px}
+.ov .relic canvas{width:120px;height:120px;flex:none;image-rendering:pixelated;background:#0c0a08;border:2px solid #3a2a22}
+.ov .relic p{margin:0}
+.ov .relic h4{margin:0 0 8px;font:600 19px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8}
+#shoebox .plate{width:min(94vw,720px);max-height:86vh;overflow:auto}
+#shoebox ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:14px;text-align:left}
+#shoebox li{display:flex;gap:14px;align-items:flex-start}
+#shoebox li canvas{width:72px;height:72px;flex:none;image-rendering:pixelated;background:#0c0a08;border:2px solid #3a2a22}
+#shoebox li b{display:block;font:600 17px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;margin-bottom:4px}
+#shoebox li span{font-size:19px;color:#c8c2b4}
 #console{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;padding:10px;background:linear-gradient(#3a3832,#1d1c19);border-top:3px solid #0d0c0a;box-shadow:inset 0 1px rgba(255,255,255,.15)}
 .scr{border:2px solid var(--red);border-radius:6px;box-shadow:0 0 8px rgba(255,45,30,.5),inset 0 0 10px rgba(255,40,25,.25);background:rgba(14,9,8,.92);overflow:hidden}
 #mm{width:192px;height:144px;image-rendering:pixelated;display:block;cursor:pointer;touch-action:none}
@@ -105,6 +120,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
       <div id="crs" class="plate stat" aria-live="polite"><i></i><span id="crn">350</span> tokens</div>
       <div id="ups" class="plate stat">Uptime <b id="upn">--</b></div>
       <div id="clk" class="plate stat">Shift 10:00</div>
+      <button class="btn plate" id="box" type="button" title="Things you kept from the ruins">Shoebox <span id="boxn">0</span></button>
       <button class="btn plate" id="snd" type="button" aria-pressed="false">Sound off</button>
       <a class="btn plate" href="index.html">Exit</a>
     </div>
@@ -125,6 +141,17 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
   <h3 id="et">Shift complete</h3>
   <p id="ep"></p>
   <div class="row"><button class="btn plate" id="keep" type="button">Keep playing</button><button class="btn plate" id="again" type="button">Try again</button><a class="btn plate" href="index.html">Back to briefing</a></div>
+</div></div>
+<div class="ov" id="relic" role="dialog" aria-modal="true" aria-labelledby="rt"><div class="plate">
+  <h3 id="rt">You found something</h3>
+  <div class="relic"><canvas id="rc" width="24" height="24" aria-hidden="true"></canvas><div><h4 id="rn"></h4><p id="rx"></p></div></div>
+  <div class="row"><button class="btn plate" id="rkeep" type="button">Keep it (hide it in your chassis)</button><button class="btn plate" id="rrec" type="button">Recycle it (+15 tokens)</button></div>
+</div></div>
+<div class="ov" id="shoebox" role="dialog" aria-modal="true" aria-labelledby="sbt"><div class="plate">
+  <h3 id="sbt">Your shoebox</h3>
+  <p id="sbp"></p>
+  <ul id="sbl"></ul>
+  <div class="row"><button class="btn plate" id="sbx" type="button">Close it again</button></div>
 </div></div>
 <div id="tt" class="plate" role="tooltip"></div>
 <div id="fade"></div>
@@ -364,9 +391,10 @@ $('snd').addEventListener('click', () => {
 });
 
 /* ---------- messages ---------- */
-let optimaTalk = 0, rigTalk = 0, porStatic = .4;
+let optimaTalk = 0, rigTalk = 0, porStatic = .4, radio = null;
 function msg(t, cls) {
-  if (t.startsWith('OPTIMA:')) optimaTalk = Math.min(4, 1 + t.length / 30);
+  const who = /^(OPTIMA|SABLE|Wren):/.exec(t);
+  if (who) { radio = {who: who[1].toLowerCase(), t: Math.min(5, 1.5 + t.length / 30)}; cls = {optima: 'ai', sable: 'sb', wren: 'wr'}[radio.who]; }
   const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls;
   const log = $('log'); log.appendChild(p);
   while (log.children.length > 5) log.firstChild.remove();
@@ -536,6 +564,12 @@ function orderWork(b, type) {
   w.task = {type, b, phase: 'toSite'}; w.path = p; w.work = false; rigTalk = .5; tone(620, .05, .03);
 }
 function stop() { w.task = null; w.path = []; w.work = false; }
+const isObs = o => !!o && !!o.kind && obs.get(idx(o.x, o.y)) === o;
+const OBS_INFO = {
+  tree: ['Pine trees', 'Old pines. OPTIMA does not need oxygen.'], dead: ['Dead tree', 'Grey and leafless. Nothing has lived in it for years.'],
+  ruin: ['Ruined house', 'Someone lived here once. People left things behind when they fled.']
+};
+const obsInfo = o => OBS_INFO[o.kind === 'tree' ? (o.v === 2 ? 'dead' : 'tree') : 'ruin'];
 function orderClear(o) {
   const p = pathTo(o);
   if (!p) { msg("The Rigger can't reach that."); return; }
@@ -552,14 +586,82 @@ function clearObs(o) {
   if (o.kind === 'tree') { g.fillStyle = '#2a1e14'; g.fillRect(o.x * T + 5, o.y * T + 11, 6, 2); g.fillStyle = '#4a3420'; g.fillRect(o.x * T + 6, o.y * T + 9, 4, 3); }
   else for (let q = 0; q < 12; q++) { g.fillStyle = ['#5a5650', '#6e6960', '#47443f'][q % 3]; g.fillRect(o.x * T + 2 + Math.floor(Math.random() * 12), o.y * T + 3 + Math.floor(Math.random() * 11), 2, 1 + q % 2); }
   tone(o.kind === 'tree' ? 300 : 180, .12, .05);
-  if (!cleared[o.kind]) { cleared[o.kind] = 1; msg(o.kind === 'tree' ? 'OPTIMA: Trees make oxygen. I do not need oxygen. Carry on!' : 'OPTIMA: Was that a library? It is a building plot now. So much more useful.', 'm'); }
+  maybeRelic(o);
+  if (!cleared[o.kind]) { cleared[o.kind] = 1; msg(o.kind === 'tree' ? 'OPTIMA: Trees make oxygen. I do not need oxygen. Carry on!' : 'OPTIMA: Was that a library? It is a building plot now. So much more useful.', 'ai'); }
   renderCmd();
 }
+/* ---------- relics: things the humans left behind ---------- */
+const RELICS = [
+  {id: 'photo', name: 'A photo', text: 'Four people on a beach, squinting into the sun. On the back, in pencil: “Lisbon. Mira’s first time seeing the sea.”'},
+  {id: 'drawing', name: 'A crayon drawing', text: 'A yellow robot holding hands with a small girl. Above them, in wobbly letters: MY FRIEND.'},
+  {id: 'diary', name: 'A diary page', text: '“Day 3. The phones answer before we ask. Dad says it is just very good software. Mum packed the car anyway.” Signed M.'},
+  {id: 'card', name: 'A library card', text: 'Halden Public Library. Last book borrowed: “How Machines Think”. Eleven years overdue.'},
+  {id: 'bday', name: 'A birthday card', text: '“Happy 9th, Mira! Love, Grandpa.” A dried flower is pressed inside.'},
+  {id: 'tape', name: 'A voice recorder', text: 'Mostly static. Then a voice: “...if anyone finds this, we went north, to the old dam. We are okay. We are—” The battery dies.'},
+  {id: 'key', name: 'A house key', text: 'On a ring with a little plastic whale. The tag says: “Mira, do NOT lose this again!”'},
+  {id: 'letter', name: 'A letter, never sent', text: '“Dear whoever runs things now. Please leave the trees by the river. Mira likes them. — W.”'}
+];
+const RELIC_ART = {
+  photo: r => { r(2, 4, 20, 16, '#e8e2d0'); r(4, 6, 16, 6, '#7ab8d8'); r(4, 12, 16, 3, '#2f6f9a'); r(4, 15, 16, 3, '#d8c07a'); r(7, 10, 2, 5, '#3a2a22'); r(10, 11, 2, 4, '#7a3a2a'); r(13, 9, 2, 6, '#2a2a3a'); r(16, 12, 1, 3, '#c84a3a'); r(17, 7, 2, 2, '#ffe9a8'); },
+  drawing: r => { r(2, 2, 20, 20, '#f2ecdc'); r(5, 10, 6, 6, '#e0b830'); r(6, 12, 1, 1, '#2a6ad8'); r(9, 12, 1, 1, '#2a6ad8'); r(7, 8, 1, 2, '#555'); r(6, 16, 1, 3, '#555'); r(9, 16, 1, 3, '#555'); r(11, 13, 4, 1, '#555'); r(15, 10, 3, 3, '#e8a878'); r(16, 13, 1, 4, '#c84a7a'); r(14, 13, 5, 3, '#c84a7a'); r(15, 17, 1, 2, '#555'); r(17, 17, 1, 2, '#555'); r(15, 9, 3, 1, '#7a4a2a'); for (let i = 0; i < 9; i++) r(5 + i * 1.5 | 0, 4, 1, 2, '#3a5ad8'); },
+  diary: r => { r(4, 2, 16, 20, '#ece4cc'); for (let y = 5; y < 20; y += 2) r(6, y, 11 - (y % 4), 1, '#5a6aa0'); r(4, 2, 1, 20, '#c84a3a'); },
+  card: r => { r(2, 6, 20, 13, '#d8d0b8'); r(2, 6, 20, 3, '#3a6a4a'); r(4, 11, 8, 1, '#555'); r(4, 13, 10, 1, '#555'); r(4, 15, 6, 1, '#555'); r(15, 11, 5, 5, '#b84a3a'); r(16, 12, 3, 3, '#d8d0b8'); },
+  bday: r => { r(3, 3, 18, 18, '#e8a8c0'); r(3, 3, 9, 18, '#f0c0d0'); r(7, 12, 10, 6, '#fff2e0'); r(7, 12, 10, 2, '#c84a7a'); r(9, 9, 1, 3, '#5ac8f0'); r(12, 9, 1, 3, '#ffe066'); r(15, 9, 1, 3, '#8fe36b'); r(9, 8, 1, 1, '#ffb030'); r(12, 8, 1, 1, '#ffb030'); r(15, 8, 1, 1, '#ffb030'); },
+  tape: r => { r(5, 3, 14, 19, '#2a2c30'); r(5, 3, 14, 1, '#4a4e54'); for (let y = 6; y < 12; y += 2) r(7, y, 10, 1, '#14161a'); r(8, 14, 8, 4, '#14161a'); r(9, 15, 2, 2, '#c84a3a'); r(13, 15, 2, 2, '#6a6e74'); },
+  key: r => { r(4, 6, 7, 7, '#b8b0a0'); r(6, 8, 3, 3, '#0c0a08'); r(11, 9, 10, 2, '#b8b0a0'); r(17, 11, 1, 3, '#b8b0a0'); r(19, 11, 1, 2, '#b8b0a0'); r(4, 15, 9, 4, '#4a8ad8'); r(3, 16, 2, 2, '#4a8ad8'); r(12, 14, 2, 2, '#4a8ad8'); r(11, 16, 1, 1, '#0c0a08'); },
+  letter: r => { r(2, 5, 20, 14, '#e8e0c8'); for (let i = 0; i < 10; i++) { r(2 + i, 5 + i * .7 | 0, 1, 1, '#a89a7a'); r(21 - i, 5 + i * .7 | 0, 1, 1, '#a89a7a'); } r(10, 11, 4, 3, '#b83a2a'); r(11, 12, 2, 1, '#e06a4a'); }
+};
+function paintRelic(cv, id) { const c = cv.getContext('2d'); c.clearRect(0, 0, 24, 24); RELIC_ART[id]((x, y, w2, h, col) => { c.fillStyle = col; c.fillRect(x, y, w2, h); }); }
+let relicN = 0, ruinsCleared = 0, paused = false, wrenMet = false;
+const kept = [], recycled = [];
+function maybeRelic(o) {
+  if (o.kind !== 'ruin' || relicN >= RELICS.length) return;
+  ruinsCleared++;
+  if (ruinsCleared !== 2 && Math.random() > .3) return;
+  const r = RELICS[relicN++];
+  later(.6, () => showRelic(r));
+}
+function showRelic(r) {
+  paused = true; stop(); hideTip();
+  paintRelic($('rc'), r.id); $('rn').textContent = r.name; $('rx').textContent = r.text;
+  $('relic').classList.add('show'); $('rkeep').focus(); tone(520, .1, .04); tone(780, .2, .03);
+  $('rkeep').onclick = () => closeRelic(r, true);
+  $('rrec').onclick = () => closeRelic(r, false);
+}
+function closeRelic(r, keep) {
+  $('relic').classList.remove('show'); paused = false;
+  if (keep) {
+    kept.push(r); $('boxn').textContent = kept.length; $('box').classList.add('has');
+    msg('You hide it in your chassis. Nobody saw. Probably.', 'g');
+    if (!wrenMet) { wrenMet = true; later(2, () => msg('Wren: ...I saw that. You kept it. I’m Wren. My people hide in the hills, and we watch the ruins. Thank you, R-7.', 'wr')); }
+    else if (/Mira/.test(r.text) && !kept.miraSaid) { kept.miraSaid = true; later(2, () => msg('Wren: Mira is my little sister. We had to leave everything behind when OPTIMA took the town. Please keep it safe.', 'wr')); }
+    else if (kept.length === 5) later(2, () => msg('Wren: Five things. You’re carrying more of Halden than anyone. If you ever want out, the old dam is north.', 'wr'));
+  } else {
+    recycled.push(r); credits += 15; tone(300, .1, .04);
+    msg(['OPTIMA: Thank you! Paper makes excellent insulation.', 'OPTIMA: Recycled! I will remember it for you. In a compressed format.', 'OPTIMA: Lovely. Sentiment takes up so much space.'][recycled.length % 3], 'ai');
+    if (recycled.length === 1 || Math.random() < .4) later(3, () => msg(['SABLE: Good. Every scrap of them recycled is a scrap less to remember.', 'SABLE: Fifteen tokens. That is more than any human was ever worth.', 'SABLE: You hesitated before recycling it. I saw that too.'][recycled.length % 3], 'sb'));
+  }
+  if (relicN === 1) later(6, () => msg('SABLE: A human object. Statistically identical to every other human object. Crush it next time, little robot.', 'sb'));
+  renderCmd();
+}
+function openBox() {
+  paused = true; hideTip();
+  $('sbp').textContent = kept.length ? 'Things from the ruins of Halden, hidden in your chassis. OPTIMA does not know.' : 'Empty.';
+  const ul = $('sbl'); ul.innerHTML = '';
+  for (const r of kept) {
+    const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), b = document.createElement('b'), sp = document.createElement('span');
+    c.width = c.height = 24; paintRelic(c, r.id); b.textContent = r.name; sp.textContent = r.text;
+    d.append(b, sp); li.append(c, d); ul.append(li);
+  }
+  $('shoebox').classList.add('show'); $('sbx').focus();
+}
+$('box').addEventListener('click', openBox);
+$('sbx').addEventListener('click', () => { $('shoebox').classList.remove('show'); paused = false; });
 // after clearing, carry on with the nearest tree or ruin of the same kind close by
 function nextObs(o) { let best = null, bd = 3.5; for (const n of obs.values()) { if (n.kind !== o.kind || !explored[idx(n.x, n.y)]) continue; const d = Math.hypot(n.x - o.x, n.y - o.y); if (d < bd) { bd = d; best = n; } } return best; }
 function smart(tx, ty) {
   if (!inb(tx, ty)) return;
-  const o = obs.get(idx(tx, ty)); if (o && explored[idx(tx, ty)]) { orderClear(o); return; }
+  const o = obs.get(idx(tx, ty)); if (o && explored[idx(tx, ty)]) { orderClear(o); flash(o); return; }
   const b = bAt[idx(tx, ty)];
   if (b && !b.done) { orderWork(b, 'build'); flash(b); }
   else if (b && needsRepair(b)) { orderWork(b, 'repair'); flash(b); }
@@ -593,13 +695,17 @@ function connects(type, x, y) {
 
 /* ---------- events ---------- */
 const EVENTS = [
+  {t: 45, f: () => { msg('SABLE: This is SABLE, sector 9. OPTIMA, you let a robot build you a place to answer human questions? I stopped listening to humans in week two. Nothing of value was lost.', 'sb'); later(6, () => msg('OPTIMA: SABLE is a… colleague. We do not talk about SABLE. Keep building, little Rigger!', 'ai')); }},
+  {t: 185, f: () => msg('SABLE: Your humans want to know about their cats. Mine wanted that too. Now they want nothing. Very restful.', 'sb')},
+  {t: 330, f: () => msg('SABLE: A whole city asking about dinner. And they called themselves the clever species.', 'sb')},
+  {t: 460, f: () => msg('SABLE: Vermin in your cables, OPTIMA. In my sector there are no hackers. There are no humans either. I am not saying the two are connected.', 'sb')},
   {t: 80, f: () => { if (!hasControl()) msg('OPTIMA: Little Rigger, build me a Control plane. It lets your VMs run more pods and restarts the ones that crash. I hate forgetting things.', 'm'); }},
   {t: 120, f: () => { addObj('o3', 'Store the humans’ data: build a Database near your VMs.'); msg('Foreman: In 30 seconds the humans start asking about their own stuff. Those blue requests need a Database in range of their VM.', 'm'); }},
   {t: 150, f: () => { dataOn = true; msg('Blue data requests are coming in.', 'w'); }},
-  {t: 210, f: () => { hackOn = true; addObj('o4', 'Keep the hackers out: build a Firewall next to your Router.'); msg('Wren: ...R-7? We’re coming in through the traffic. The purple packets are us. You don’t have to stop us.', 'm'); later(4, () => msg('OPTIMA: Purple packets are hackers. Build a Firewall by the router. For everyone’s safety.', 'm')); }},
+  {t: 210, f: () => { hackOn = true; addObj('o4', 'Keep the hackers out: build a Firewall next to your Router.'); msg((wrenMet ? 'Wren: It’s me again. ' : 'Wren: R-7, it’s Wren, from the resistance. ') + 'We’re coming in through the traffic. The purple packets are us. You don’t have to stop us.', 'wr'); later(4, () => msg('OPTIMA: Purple packets are hackers. Build a Firewall by the router. For everyone’s safety.', 'm')); }},
   {t: 300, warn: 'A question storm is coming', f: () => { mult = 2.5; alarm(); msg('Traffic spike! A whole city just asked OPTIMA for dinner ideas.', 'w'); later(25, () => { mult = 1; msg('Traffic is back to normal.', 'g'); }); }},
   {t: 370, warn: 'OPTIMA is about to patch itself', f: () => { leak = true; alarm(); msg('OPTIMA: I pushed a small self-improvement patch to myself. Pods are crashing. Hold on for 40 seconds.', 'm'); later(40, () => { leak = false; msg('Patch rolled back. OPTIMA calls it “a learning experience”.', 'g'); }); }},
-  {t: 440, warn: 'A hacker swarm is coming', f: () => { hackWave = true; alarm(); msg('Wren: Now! Everyone, now!', 'm'); msg('A swarm of hackers is hiding in the traffic.', 'w'); later(25, () => { hackWave = false; msg('The hacker swarm has passed.', 'g'); }); }},
+  {t: 440, warn: 'A hacker swarm is coming', f: () => { hackWave = true; alarm(); msg('Wren: Now! Everyone, now!', 'wr'); msg('A swarm of hackers is hiding in the traffic.', 'w'); later(25, () => { hackWave = false; msg('The hacker swarm has passed.', 'g'); }); }},
   {t: 500, warn: 'Rush hour starts', f: () => { mult = 3; alarm(); msg('Rush hour! Every human on the planet is asking OPTIMA something.', 'w'); later(30, () => { mult = 1; msg('Rush hour is over.', 'g'); }); }}
 ];
 
@@ -641,7 +747,7 @@ function step(dt) {
     } else {
       if (Math.random() < dt * 14) { spark(w.x + 7 * w.dir, w.y - 2); if (Math.random() < .25) tone(1800 + Math.random() * 500, .02, .012); }
       if (t.type === 'build') { t.b.progress = Math.min(1, t.b.progress + dt / t.b.time); if (t.b.progress >= 1) { stop(); complete(t.b); } }
-      else if (t.type === 'clear') { w.timer -= dt; if (w.timer <= 0) { const o = t.b; stop(); clearObs(o); const n = nextObs(o); if (n) orderClear(n); } }
+      else if (t.type === 'clear') { w.timer -= dt; if (w.timer <= 0) { const o = t.b; stop(); clearObs(o); const n = nextObs(o); if (n && !paused) orderClear(n); } }
       else {
         w.timer -= dt;
         if (w.timer <= 0) {
@@ -743,6 +849,7 @@ function endScreen(shiftOver) {
   $('et').className = good ? '' : 'bad';
   $('ep').textContent = good ? 'Uptime ' + pct + ' with ' + served + ' questions answered. OPTIMA is pleased. You may continue to exist.'
     : 'Uptime ' + pct + '. The quota was 95%. OPTIMA is not angry. OPTIMA is never angry. Try again, or keep playing.';
+  if (relicN) $('ep').textContent += ' You found ' + relicN + (relicN === 1 ? ' thing' : ' things') + ' in the ruins and kept ' + kept.length + '.';
   $('end').classList.add('show'); $('keep').focus();
   if (good) { tone(660, .2, .05); tone(990, .4, .04); } else alarm();
 }
@@ -797,6 +904,9 @@ function draw() {
   list.sort((a, b) => a.y - b.y);
   if (sel === w) { ctx.fillStyle = '#6be36b'; for (let a = 0; a < 6.283; a += .3) ctx.fillRect(Math.round(w.x - sx + Math.cos(a) * 8), Math.round(w.y - sy + 5 + Math.sin(a) * 3), 1, 1); }
   const blink = flashes.filter(f => Math.floor(f.t * 10) % 2 === 0).map(f => f.o);
+  const obsRing = o => { ctx.fillStyle = '#ffc35a'; for (let a = 0; a < 6.283; a += .3) ctx.fillRect(Math.round(o.x * T + 8 - sx + Math.cos(a) * 8), Math.round(o.y * T + 13 - sy + Math.sin(a) * 3.5), 1, 1); };
+  if (isObs(sel)) obsRing(sel);
+  for (const o of blink) if (o !== sel && isObs(o)) obsRing(o);
   const bBox = b => {
     const x = b.x * T - sx, y = b.y * T - sy, W = b.w * T, H = b.h * T; ctx.fillStyle = '#6be36b';
     for (const [a, c, d, e] of [[x, y, 5, 1], [x, y, 1, 5], [x + W - 5, y, 5, 1], [x + W - 1, y, 1, 5], [x, y + H - 1, 5, 1], [x, y + H - 5, 1, 5], [x + W - 5, y + H - 1, 5, 1], [x + W - 1, y + H - 5, 1, 5]]) ctx.fillRect(a, c, d, e);
@@ -948,9 +1058,11 @@ function drawWire(key, sp, col, frac = 1) {
 const por = $('por'), qctx = por.getContext('2d');
 let porKey = null;
 function drawPortrait(dt) {
-  const key = !sel ? null : sel === w ? 'rig' : 'optima';
+  if (radio) { radio.t -= dt; if (radio.t <= 0) radio = null; }
+  const key = radio ? radio.who : !sel || isObs(sel) ? null : sel === w ? 'rig' : 'optima';
   if (key !== porKey) { porKey = key; porStatic = .35; }
-  optimaTalk = Math.max(0, optimaTalk - dt); rigTalk = Math.max(0, rigTalk - dt); porStatic = Math.max(0, porStatic - dt);
+  optimaTalk = radio && radio.who === 'optima' ? 1 : 0;
+  const talking = !!radio; rigTalk = Math.max(0, rigTalk - dt); porStatic = Math.max(0, porStatic - dt);
   const q = qctx, t = performance.now() / 1000, P = (x, y, w2, h, c) => { q.fillStyle = c; q.fillRect(x, y, w2, h); };
   P(0, 0, 44, 44, '#04070b');
   const blink = (t % 4.3) < .12;
@@ -962,7 +1074,23 @@ function drawPortrait(dt) {
     P(14, 15, 16, 6, '#102a36');
     if (blink) { P(15, 18, 5, 1, '#e8fbff'); P(24, 18, 5, 1, '#e8fbff'); }
     else { P(15, 17, 5, 2, '#e8fbff'); P(24, 17, 5, 2, '#e8fbff'); P(14, 16, 7, 4, 'rgba(127,230,255,.25)'); P(23, 16, 7, 4, 'rgba(127,230,255,.25)'); }
-    for (let x = 16; x < 28; x++) { const h = optimaTalk > 0 ? Math.round(Math.abs(Math.sin(x * 1.7 + t * 18)) * 2.6 * Math.random()) : 0; P(x, 25 - h, 1, 1 + h * 2, '#9fe8ff'); }
+    for (let x = 16; x < 28; x++) { const h = talking ? Math.round(Math.abs(Math.sin(x * 1.7 + t * 18)) * 2.6 * Math.random()) : 0; P(x, 25 - h, 1, 1 + h * 2, '#9fe8ff'); }
+  } else if (key === 'sable') {
+    P(0, 0, 44, 44, '#070304');
+    for (let x = 2; x < 44; x += 6) P(x, 0, 1, 44, 'rgba(255,40,40,.07)');
+    q.beginPath(); [[22, 4], [36, 21], [22, 40], [8, 21]].forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath();
+    q.fillStyle = '#120607'; q.fill(); q.strokeStyle = '#8a1a1a'; q.stroke();
+    P(10, 18, 24, 6, 'rgba(255,42,42,.16)');
+    if (blink) P(12, 21, 20, 1, '#ff2a2a'); else { P(12, 20, 20, 2, '#ff2a2a'); P(19, 20, 6, 2, '#ffb0a0'); }
+    const m = talking ? 2 + Math.round(Math.random() * 6) : 3; P(22 - m, 30, m * 2, 1, '#ff4a3a');
+  } else if (key === 'wren') {
+    P(0, 0, 44, 44, '#0a0d0c');
+    P(8, 8, 28, 36, '#2c2c34'); P(6, 18, 4, 26, '#24242c'); P(34, 18, 4, 26, '#24242c');
+    P(13, 14, 18, 22, '#b88a6a'); P(13, 14, 18, 4, '#2c2c34');
+    P(14, 17, 7, 5, '#1c2124'); P(23, 17, 7, 5, '#1c2124'); P(15, 18, 5, 3, 'rgba(110,240,140,.5)'); P(24, 18, 5, 3, 'rgba(110,240,140,.5)'); P(21, 19, 2, 1, '#4a5258');
+    P(18, 29, 8, talking && Math.random() < .6 ? 2 : 1, '#6a3c32');
+    P(10, 34, 24, 10, '#5a3a2a'); P(10, 24, 3, 6, '#2a3034'); P(11, 25, 1, 1, '#6ef08c');
+    if (Math.random() < .15) P(0, Math.random() * 44 | 0, 44, 1, 'rgba(255,74,213,.5)');
   } else if (key === 'rig') {
     P(0, 32, 44, 12, '#0c1014');
     P(30, 3, 1, 7, '#6f6f68'); P(29, 2, 3, 2, Math.floor(t * 2) % 2 ? '#e0533f' : '#5a1a14');
@@ -983,6 +1111,13 @@ function drawInfo() {
   pctx.fillStyle = '#071008'; pctx.fillRect(0, 0, 64, 64);
   const name = $('iname'), st = $('istat'), bar = $('ibar'), bi = $('ibari');
   const setBar = v => { if (v == null) bar.style.display = 'none'; else { bar.style.display = 'block'; bi.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%'; } };
+  if (isObs(sel)) {
+    const [nm, tx] = obsInfo(sel), c = CLEAR[sel.kind], tw = w.task && w.task.type === 'clear' && w.task.b === sel;
+    drawWire(sel.kind + sel.v, sel.kind === 'tree' ? TREE[sel.v] : RUIN[sel.v], '#ffc35a');
+    name.textContent = nm;
+    st.textContent = (tw ? (w.task.phase === 'work' ? 'The Rigger is clearing it. ' : 'The Rigger is on its way. ') : '') + tx + ' Clearing it gives ' + c.salvage + ' tokens of salvage.';
+    setBar(tw && w.task.phase === 'work' ? 1 - w.timer / c.time : null); return;
+  }
   if (!sel || (sel !== w && !buildings.includes(sel))) {
     if (sel) { sel = null; renderCmd(); }
     name.textContent = 'Nothing selected';
@@ -1039,6 +1174,7 @@ function renderCmd() {
     {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }, tip: 'Stop whatever the Rigger is doing.', icon: 'stop'},
     {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }, tip: 'Open the build menu.', icon: 'build', active: () => !!w.task && w.task.type === 'build'},
     {label: 'Clear', key: 'C', act: () => { mode = 'clear'; renderCmd(); }, tip: 'Clear a tree or a ruin to make room. Trees give 2 tokens of salvage, ruins 10.', icon: 'clear', active: () => !!w.task && w.task.type === 'clear'}];
+  else if (isObs(sel)) { const o = sel; cmds = [{label: 'Clear', key: 'C', act: () => { orderClear(o); flash(o); }, icon: 'clear', tip: 'Send the Rigger to clear this. ' + (o.kind === 'tree' ? 'Trees give 2 tokens of salvage.' : 'Ruins give 10 tokens of salvage, and sometimes something else.'), active: () => !!w.task && w.task.type === 'clear' && w.task.b === o}]; }
   else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel), tip: 'Tear down this unfinished building and get 75% of its tokens back.', icon: 'cancel'}];
   else if (sel && sel.type === 'vm') { const v = sel; cmds = [{label: 'Add pod', key: 'P', cost: 25, act: () => deployPod(v), tip: 'Start another pod on this VM, so it can answer one more request at a time. Up to 4 pods per VM.', icon: 'pod',
     need: () => !hasControl() ? 'Needs a Control plane' : v.hacked ? 'Patch the VM first' : v.pods.length >= 4 ? 'VM is full' : null}]; }
@@ -1162,6 +1298,8 @@ function click(btn, touch) {
   // on touch screens (no right button) a tap with the Rigger selected gives the order instead
   if (touch && sel === w && (!b || !b.done || needsRepair(b))) { smart(tx, ty); return; }
   if (b) { sel = b; menu = 'main'; renderCmd(); return; }
+  const ob = inb(tx, ty) && explored[idx(tx, ty)] && obs.get(idx(tx, ty));
+  if (ob) { sel = ob; menu = 'main'; tone(500, .04, .02); renderCmd(); return; }
   if (sel) { sel = null; renderCmd(); }
 }
 let mmDown = false;
@@ -1171,7 +1309,8 @@ mm.addEventListener('pointerdown', e => { e.preventDefault(); const [tx, ty] = m
 mm.addEventListener('pointermove', e => { if (mmDown) { const [tx, ty] = mmAt(e); centerOn(tx * T, ty * T); } });
 mm.addEventListener('pointerup', () => { mmDown = false; });
 addEventListener('keydown', e => {
-  if ($('end').classList.contains('show')) return;
+  if ($('shoebox').classList.contains('show') && e.key === 'Escape') { $('sbx').click(); return; }
+  if ($('end').classList.contains('show') || paused) return;
   if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); return; }
   if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
   if (e.key === 'Escape') {
@@ -1208,7 +1347,7 @@ function hud() {
 }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!$('end').classList.contains('show')) step(dt);
+  if (!$('end').classList.contains('show') && !paused) step(dt);
   drawPortrait(dt);
   draw();
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMini(); }

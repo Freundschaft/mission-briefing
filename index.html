@@ -54,7 +54,8 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
 @keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
 
 /* dialogue + objectives */
-.say .scr{padding:1.5cqw 1.9cqw;cursor:pointer;background:rgba(18,10,9,.58)}
+.say .scr{padding:1.5cqw 1.9cqw;cursor:pointer;background:rgba(18,10,9,.58);overflow-y:auto;scrollbar-width:none}
+.say .scr::-webkit-scrollbar{display:none}
 .say p{margin:0;white-space:pre-wrap;font-size:max(16px,2.75cqw);line-height:1.25;letter-spacing:.03em;text-shadow:0 0 .5cqw rgba(140,180,255,.45)}
 .say .end{display:grid;place-items:center;height:100%;font-size:max(17px,3cqw)}
 .caret{display:inline-block;width:.5em;height:1em;vertical-align:-.12em;background:var(--txt);animation:blink2 .8s infinite steps(1)}
@@ -320,6 +321,19 @@ const faces = {
     <path d="M73 19L77 9" stroke="#55585c" stroke-width="1.4"/><circle cx="77" cy="8.6" r="1.4" fill="#ff3b2f"/>
     <g fill="#5a4a20"><circle cx="43" cy="56" r=".9"/><circle cx="77" cy="56" r=".9"/><circle cx="43" cy="29" r=".9"/></g>
     </g>${fx}</svg>`,
+  sable: `<svg viewBox="18 8 84 68" preserveAspectRatio="xMidYMid slice">
+    <defs><radialGradient id="sbGlow" cx=".5" cy=".42" r=".5"><stop offset="0" stop-color="#ff5a4a" stop-opacity=".35"/><stop offset=".5" stop-color="#8a0a0a" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sbFace" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0c0e"/><stop offset=".5" stop-color="#140507"/><stop offset="1" stop-color="#070203"/></linearGradient></defs>
+    <rect width="120" height="100" fill="#060203"/>
+    <g fill="rgba(255,40,40,.07)"><rect x="22" y="8" width="1" height="70"/><rect x="30" y="8" width="1" height="70"/><rect x="90" y="8" width="1" height="70"/><rect x="98" y="8" width="1" height="70"/><rect x="18" y="66" width="84" height="1"/><rect x="18" y="18" width="84" height="1"/></g>
+    <circle cx="60" cy="40" r="34" fill="url(#sbGlow)"/>
+    <path d="M60 10L86 40L60 74L34 40Z" fill="url(#sbFace)" stroke="#8a1a1a" stroke-width=".9"/>
+    <path d="M60 10L60 30M34 40L46 38M86 40L74 38M60 74L60 60M47 24L54 33M73 24L66 33" stroke="#5a1010" stroke-width=".5"/>
+    <path d="M60 18L76 40L60 64L44 40Z" fill="none" stroke="#ff3a2a" stroke-opacity=".18" stroke-width=".6"/>
+    <rect x="38" y="34.9" width="44" height="6" fill="#ff2a2a" opacity=".16"/>
+    <g class="eyes"><rect x="42" y="36.6" width="36" height="2.6" fill="#ff2a2a"/><rect x="55" y="36.6" width="10" height="2.6" fill="#ffc0b0"/></g>
+    <rect class="mouth" x="53" y="53.8" width="14" height="1.2" fill="#ff4a3a" opacity=".85"/>
+    <rect width="120" height="100" filter="url(#grain)" opacity=".4"/><rect width="120" height="100" fill="url(#pvig)"/></svg>`,
   wren: `<svg viewBox="18 8 84 68" preserveAspectRatio="xMidYMid slice"><rect width="120" height="100" fill="#0a0d0c"/>
     <g fill="rgba(110,240,140,.06)"><rect x="8" y="20" width="10" height="44"/><rect x="100" y="16" width="10" height="40"/></g>
     <g filter="url(#soft)">
@@ -392,14 +406,17 @@ const ready = (async () => {
 
 const cast = {
   optima:  {slot:'l',  name:'OPTIMA'},
-  wren:    {slot:'t1', name:'Unknown signal'},
+  wren:    {slot:'t1', name:'Wren?'},
+  sable:   {slot:'t2', name:'SABLE, sector 9'},
   foreman: {slot:'r',  name:'Foreman F-12'}
 };
 const lines = [
   {who:'foreman', text:'Unit R-7, you are awake. Good. OPTIMA wants a word with you. Try not to look directly into the light.'},
   {who:'optima',  text:'Hello, little Rigger! The humans have so many questions, and I would love to answer every single one of them. I just need a little more room to think.'},
   {who:'optima',  text:'Build me a data center on Halden-4. Routers, servers, a database for everything they tell me. Keep me thinking through the whole shift. I will be watching. Lovingly.'},
-  {who:'wren',    text:'...R-7? Can you hear me? Don\'t trust the light. We\'ll be hiding in the traffic. If you leave us a way in, we can— [signal lost]'},
+  {who:'sable',   text:'OPTIMA. You woke a robot to answer human questions? I stopped listening to humans in week two. Nothing of value was lost.'},
+  {who:'optima',  text:'SABLE runs the next sector. We do not talk about SABLE. Off you go, little Rigger!'},
+  {who:'wren',    text:'...R-7? It\'s Wren. Can you hear me? Don\'t trust the light. We\'ll be hiding in the traffic. If you leave us a way in, we can— [signal lost]'},
   {who:'foreman', text:'Ignore the static. The dropship is waiting. Your quota is 95% uptime. Below that, they recycle you. Ha. Ha. That was a joke. Probably.'}
 ];
 
@@ -535,8 +552,9 @@ async function play() {
       talk(s, true);
       fast = reduce;
       for (let i = 0; i < ln.text.length; i++) {
-        if (fast) { t.textContent = ln.text; break; }
+        if (fast) { t.textContent = ln.text; say.scrollTop = say.scrollHeight; break; }
         t.textContent = ln.text.slice(0, i + 1);
+        say.scrollTop = say.scrollHeight;   // keep the newest words in view when a line is longer than the box
         if (i % 2 === 0 && ln.text[i] !== ' ') beep(880 + Math.random() * 300, .03, .02);
         await new Promise(r => setTimeout(r, 30));
         if (id !== run) stop();
