@@ -17,13 +17,18 @@ All characters, art and dialogue are original.
 
 ## The mission
 
-Press **Start** at the end of the briefing to land on Halden-4 (`game.html`), a small pixel-art real-time strategy prototype. You command a single engineering mech, the Rigger:
+Press **Start** at the end of the briefing to land on Halden-4 (`game.html`): a small pixel-art strategy game about keeping a server network alive. Colonist requests stream in through an uplink dish, and your engineering mech, the Rigger, builds the infrastructure that answers them:
 
-- **Mine ore:** click a rust-orange deposit, and the Rigger mines it and hauls the ore to the nearest drop-off on its own.
-- **Build:** a **Generator** (75 ore) restores power when it's built close to the refinery; the preview turns blue when it will. A **Sensor mast** (50) reveals a wide area, and an **Ore depot** (100) is a closer drop-off point.
-- **Explore:** the fog of war hides the source of the tremors, which shake the ground every 19 seconds.
+- **Router:** takes requests from the dish and hands each one to the least busy VM inside its ring.
+- **VM:** a virtual server with up to 4 pods. Each pod answers one request at a time.
+- **Control plane:** lets VMs run more pods, restarts crashed pods and can autoscale.
+- **Database** and **Cache:** blue data requests need a database in range; a cache answers many of them faster.
+- **Firewall:** checks everything going into nearby routers and stops most hackers (purple packets). A hacker that gets through takes a VM down until the Rigger patches it.
+- **Monitor:** reveals a wide area and warns you before trouble hits.
 
-Controls: left-click or drag a box to select; right-click the ground to move, ore to mine or an unfinished building to keep building it. Hotkeys follow the command card (M, S, G, B, then G/S/D to build; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, tap to select, tap again to give the order, and drag to pan.
+Keep uptime at 95% or more through a ten-minute shift with traffic spikes, a bad software update, a hacker swarm and rush hour.
+
+Controls: left-click or drag a box to select; right-click the ground to move, an unfinished building to build it, or a broken VM to repair it. Hotkeys follow the command card (M, S, B, then R/V/C/D/A/F/M to build; P adds a pod to a selected VM; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, tap to select, tap again to give the order, and drag to pan.
 
 ## Run it
 

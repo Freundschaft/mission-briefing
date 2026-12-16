@@ -204,9 +204,9 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
   <section class="pan obj slide"><div class="scr">
     <h2>Objectives</h2>
     <ul>
-      <li>Restore power to the Halden-4 refinery.</li>
-      <li>Find the source of the tremors.</li>
-      <li>Dr. Marr must survive.</li>
+      <li>Rebuild the Halden-4 data relay.</li>
+      <li>Keep it running through the shift.</li>
+      <li>Keep the intruders out.</li>
     </ul>
   </div></section>
 
@@ -394,11 +394,11 @@ const cast = {
   okafor: {slot:'r',  name:'Lt. Okafor'}
 };
 const lines = [
-  {who:'okafor', text:'Priority signal. Mining outpost Halden-4 went dark at 0412. Last telemetry reported tremors beneath the refinery. Patching you through to the Commander.'},
-  {who:'vale',   text:'Marshal, I\'ll keep this short. Halden-4 refines a third of this colony\'s fuel. If it stays dark, the whole sector freezes by winter.'},
-  {who:'marr',   text:'Commander, those tremors aren\'t seismic. The pattern repeats every nineteen seconds. Something down there is digging. Upward.'},
-  {who:'vale',   text:'Then we get there first. Restore power to the refinery and find out what\'s moving in those tunnels. Keep Dr. Marr alive. We need her readings.'},
-  {who:'okafor', text:'Dropship is fueled and waiting on pad two. The uplink holds as long as the relay tower stands. Good luck, Marshal.'}
+  {who:'okafor', text:'Priority signal. The data relay on Halden-4 went dark at 0412. Every colony in the sector talks through that relay. Patching you through to the Commander.'},
+  {who:'vale',   text:'Marshal, I\'ll keep this short. When the colonies wake up, their requests all hit that relay. If nobody answers them, the sector goes silent.'},
+  {who:'marr',   text:'Commander, this was no accident. Someone wiped the relay on purpose. They will be back, and they\'ll hide inside the normal traffic.'},
+  {who:'vale',   text:'Then rebuild it stronger. Routers, servers, a database for the colonists\' records. Keep the relay up through the shift, and keep the intruders out.'},
+  {who:'okafor', text:'Dropship is fueled and waiting on pad two. Your Rigger lands next to the uplink dish. Good luck, Marshal.'}
 ];
 
 const $ = id => document.getElementById(id);

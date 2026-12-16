@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Halden-4 outpost</title>
-<meta name="claude:search" content="A small pixel-art real-time strategy game in the browser where you command a single engineering mech on a dusty mining world. Mine ore, build generators, sensor masts and depots, restore power to a refinery and track down the source of rhythmic tremors under the fog of war. Retro late-90s RTS look with minimap, command card and objectives.">
+<title>Halden-4 relay</title>
+<meta name="claude:search" content="A small pixel-art real-time strategy game in the browser about running servers on a dusty sci-fi outpost. Your engineering mech builds routers, VMs, a control plane, databases, caches, firewalls and monitors, while colonist requests stream in through an uplink dish and hackers hide among them. Keep the relay's uptime high through the shift. Retro late-90s RTS look with minimap, command card and objectives.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -16,15 +16,18 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #view{position:relative;flex:1;overflow:hidden;background:#000}
 #cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none}
 .plate{background:linear-gradient(#2b1a16,#140c0a);border:2px solid var(--red);border-radius:6px;box-shadow:0 0 8px rgba(255,45,30,.45),inset 0 0 10px rgba(0,0,0,.8)}
-#obj{position:absolute;left:10px;top:10px;padding:8px 12px;max-width:min(380px,58%);background:rgba(18,10,9,.8)}
+#obj{position:absolute;left:10px;top:10px;padding:8px 12px;max-width:min(400px,58%);background:rgba(18,10,9,.8)}
 #obj h2{margin:0 0 4px;font:500 18px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8}
 #obj ul{margin:0;padding:0;list-style:none;color:#b8b2a6;font-size:18px}
 #obj li::before{content:"- "}
 #obj li.done{color:var(--grn)}
 #obj li.done::before{content:"\2713  "}
-#top{position:absolute;right:10px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-#ore{padding:8px 12px;color:#ffc35a;font-size:21px;background:rgba(18,10,9,.8)}
-#ore i{display:inline-block;width:11px;height:11px;background:#d9822b;box-shadow:inset -2px -2px #8a3f14,inset 2px 2px #ffc35a;margin-right:7px}
+#top{position:absolute;right:10px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:56%}
+.stat{padding:8px 12px;font-size:21px;background:rgba(18,10,9,.8);white-space:nowrap}
+#crs{color:#ffc35a}
+#crs i{display:inline-block;width:10px;height:10px;background:#ffc35a;transform:rotate(45deg);box-shadow:inset -2px -2px #b8792a;margin-right:8px}
+#ups b{font-weight:normal}
+#ups b.ok{color:var(--grn)}#ups b.mid{color:#ffc35a}#ups b.bad{color:#ff6a55}
 .btn{font:600 16px/1 "Pixelify Sans",sans-serif;color:var(--grn);text-shadow:0 0 6px rgba(140,230,80,.5);cursor:pointer;min-height:44px;padding:0 14px;text-decoration:none;display:inline-grid;place-items:center}
 .btn:hover{color:#d6ff9f}
 .btn:focus-visible,#cmd button:focus-visible,#mm:focus-visible{outline:3px solid #d6ff9f;outline-offset:2px}
@@ -32,6 +35,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #log p{margin:0;padding:2px 8px;background:rgba(0,0,0,.6);font-size:20px;color:#d8e6f0;transition:opacity 1s}
 #log p.m{color:#f0a48c}
 #log p.g{color:var(--grn)}
+#log p.w{color:#ffc35a}
 #console{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:10px;background:linear-gradient(#3a3832,#1d1c19);border-top:3px solid #0d0c0a;box-shadow:inset 0 1px rgba(255,255,255,.15)}
 .scr{border:2px solid var(--red);border-radius:6px;box-shadow:0 0 8px rgba(255,45,30,.5),inset 0 0 10px rgba(255,40,25,.25);background:rgba(14,9,8,.92);overflow:hidden}
 #mm{width:192px;height:144px;image-rendering:pixelated;display:block;cursor:pointer;touch-action:none}
@@ -41,18 +45,18 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #istat{margin:0;color:#b8c8d6;font-size:21px}
 #ibar{height:10px;border:1px solid #6b2a22;background:#120d0b;margin-top:8px;max-width:220px;display:none}
 #ibar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4f8f2c,#a6d86c)}
-#cmd{display:grid;grid-template-columns:repeat(3,78px);grid-auto-rows:62px;gap:6px;padding:8px;align-content:start}
+#cmd{display:grid;grid-template-columns:repeat(3,84px);grid-auto-rows:58px;gap:6px;padding:8px;align-content:start}
 #cmd button{font:600 14px/1.05 "Pixelify Sans",sans-serif;color:var(--grn);background:linear-gradient(#2b1a16,#140c0a);border:2px solid #6b2a22;border-radius:4px;cursor:pointer;padding:2px;text-shadow:0 0 6px rgba(140,230,80,.45)}
 #cmd button:hover:not(:disabled){border-color:var(--red);color:#d6ff9f}
-#cmd button:disabled{color:#5d6b52;text-shadow:none;cursor:default}
 #cmd button u{text-decoration:underline}
 #cmd button small{display:block;font:16px VT323,monospace;color:#ffc35a;margin-top:3px;text-shadow:none}
 #cmd button small.no{color:#e0533f}
 #help{grid-column:1/-1;margin:0;color:#9a9385;font-size:17px}
 .ov{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.72);z-index:10}
 .ov.show{display:grid}
-.ov .plate{width:min(92vw,520px);padding:26px;text-align:center}
+.ov .plate{width:min(92vw,560px);padding:26px;text-align:center}
 .ov h3{margin:0 0 12px;font:600 26px/1.1 "Pixelify Sans",sans-serif;color:var(--grn);text-shadow:0 0 8px rgba(140,230,80,.5)}
+.ov h3.bad{color:#ff6a55;text-shadow:0 0 8px rgba(255,80,60,.5)}
 .ov p{margin:0 0 18px;font-size:21px}
 .ov .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #fade{position:fixed;inset:0;background:#000;z-index:20;pointer-events:none;transition:opacity .8s}
@@ -63,6 +67,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
   #pt{width:56px;height:56px}
   #help{display:none}
   #obj{font-size:16px}
+  .stat{font-size:18px;padding:6px 8px}
 }
 @media (prefers-reduced-motion:reduce){#fade{transition:none}}
 </style>
@@ -70,16 +75,18 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 <body>
 <div id="app">
   <div id="view">
-    <canvas id="cv" aria-label="Game map. Left-click or drag to select, right-click to move or mine."></canvas>
+    <canvas id="cv" aria-label="Game map. Left-click or drag to select, right-click to give orders."></canvas>
     <div id="obj" class="plate">
       <h2>Objectives</h2>
-      <ul>
-        <li id="o1">Restore power to the refinery: build a Generator next to it.</li>
-        <li id="o2">Find the source of the tremors.</li>
+      <ul id="objs">
+        <li id="o1">Bring the relay online: build a Router and a VM.</li>
+        <li id="o2">Keep uptime at 95% or more until the shift ends.</li>
       </ul>
     </div>
     <div id="top">
-      <div id="ore" class="plate" aria-live="polite"><i></i><span id="oren">50</span> ore</div>
+      <div id="crs" class="plate stat" aria-live="polite"><i></i><span id="crn">350</span> credits</div>
+      <div id="ups" class="plate stat">Uptime <b id="upn">--</b></div>
+      <div id="clk" class="plate stat">Shift 10:00</div>
       <button class="btn plate" id="snd" type="button" aria-pressed="false">Sound off</button>
       <a class="btn plate" href="index.html">Exit</a>
     </div>
@@ -92,16 +99,15 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
       <div><p id="iname">Nothing selected</p><p id="istat"></p><div id="ibar"><i id="ibari"></i></div></div>
     </div>
     <div class="scr" id="cmd"></div>
-    <p id="help">Left-click or drag a box to select. Right-click to give orders: ground to move, ore to mine, an unfinished building to resume it. Arrow keys or the minimap move the view.</p>
+    <p id="help"></p>
   </div>
 </div>
-<div class="ov" id="win"><div class="plate">
-  <h3>Mission complete</h3>
-  <p>Halden-4 has power again. Whatever is digging under the crater is still down there.</p>
-  <div class="row"><button class="btn plate" id="keep" type="button">Keep building</button><a class="btn plate" href="index.html">Back to briefing</a></div>
+<div class="ov" id="end"><div class="plate">
+  <h3 id="et">Shift complete</h3>
+  <p id="ep"></p>
+  <div class="row"><button class="btn plate" id="keep" type="button">Keep playing</button><button class="btn plate" id="again" type="button">Try again</button><a class="btn plate" href="index.html">Back to briefing</a></div>
 </div></div>
 <div id="fade"></div>
-
 <script>
 {
 const T = 16, MW = 64, MH = 48, WW = MW * T, WH = MH * T;
@@ -113,19 +119,37 @@ const idx = (x, y) => y * MW + x;
 const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
 function rngf(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const R = rngf(4242);
+const SHIFT = 600;   // seconds in a shift
 
 /* ---------- world ---------- */
-const blocked = new Uint8Array(MW * MH);          // 0 free, 1 rock, 2 ore, 3 building, 4 crater
+const blocked = new Uint8Array(MW * MH);          // 0 free, 1 rock, 3 building
 const explored = new Uint8Array(MW * MH), visible = new Uint8Array(MW * MH);
-const oreAt = new Map(), ores = [], bAt = new Array(MW * MH).fill(null), buildings = [];
+const bAt = new Array(MW * MH).fill(null), buildings = [];
+// range: in tiles, from this building's centre to the nearest part of the other building
 const DEF = {
-  refinery:  {name: 'Halden refinery', w: 4, h: 3},
-  generator: {name: 'Generator',   w: 2, h: 2, cost: 75,  time: 12, key: 'G', sight: 4},
-  mast:      {name: 'Sensor mast', w: 1, h: 1, cost: 50,  time: 8,  key: 'S', sight: 11},
-  depot:     {name: 'Ore depot',   w: 2, h: 2, cost: 100, time: 14, key: 'D', sight: 4}
+  uplink:   {name: 'Uplink dish',   w: 3, h: 3, sight: 6},
+  router:   {name: 'Router',        w: 2, h: 2, cost: 100, time: 10, key: 'R', sight: 4, range: 8,
+             about: 'Takes requests from the dish and hands each one to the least busy VM in its ring.'},
+  vm:       {name: 'VM',            w: 2, h: 2, cost: 80,  time: 10, key: 'V', sight: 4,
+             about: 'A virtual server. Runs up to 4 pods; each pod answers one request at a time.'},
+  control:  {name: 'Control plane', w: 2, h: 2, cost: 150, time: 14, key: 'C', sight: 4,
+             about: 'Lets VMs run more pods, restarts crashed pods and can add pods automatically.'},
+  db:       {name: 'Database',      w: 2, h: 2, cost: 150, time: 14, key: 'D', sight: 4, range: 10,
+             about: 'Stores the colonists’ data. Blue data requests need one in range of their VM.'},
+  cache:    {name: 'Cache',         w: 1, h: 1, cost: 60,  time: 8,  key: 'A', sight: 3, range: 6,
+             about: 'Keeps popular data close by, so many data requests skip the slow database.'},
+  firewall: {name: 'Firewall',      w: 1, h: 1, cost: 90,  time: 10, key: 'F', sight: 4, range: 4,
+             about: 'Checks everything going into routers in its ring and stops most hackers.'},
+  monitor:  {name: 'Monitor',       w: 1, h: 1, cost: 50,  time: 8,  key: 'M', sight: 11,
+             about: 'Watches a wide area and warns you 10 seconds before trouble hits.'}
 };
+const BUILD = ['router', 'vm', 'control', 'db', 'cache', 'firewall', 'monitor'];
 function addB(type, x, y, done) {
-  const d = DEF[type], b = {type, x, y, w: d.w, h: d.h, done, progress: done ? 1 : 0};
+  const d = DEF[type], b = {type, x, y, w: d.w, h: d.h, done, progress: done ? 1 : 0, time: d.time, blink: 0};
+  if (type === 'router') { b.queue = []; b.inflight = 0; }
+  if (type === 'vm') { b.pods = [{s: 'idle', t: 0, p: null}]; b.hacked = false; }
+  if (type === 'db') { b.q = []; b.active = 0; }
+  if (type === 'firewall') b.stopped = 0;
   buildings.push(b);
   for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { blocked[idx(x + i, y + j)] = 3; bAt[idx(x + i, y + j)] = b; }
   return b;
@@ -134,26 +158,9 @@ function removeB(b) {
   for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { blocked[idx(b.x + i, b.y + j)] = 0; bAt[idx(b.x + i, b.y + j)] = null; }
   buildings.splice(buildings.indexOf(b), 1);
 }
-const refinery = addB('refinery', 6, 30, true);
-refinery.powered = false;
-const crater = {x: 53, y: 6, w: 4, h: 4};
-const PR = 6;   // power range in tiles, measured from the refinery centre to the nearest part of a generator
-const powers = (x, y, ww, hh) => { const cx = refinery.x + refinery.w / 2, cy = refinery.y + refinery.h / 2, nx = Math.max(x, Math.min(cx, x + ww)), ny = Math.max(y, Math.min(cy, y + hh)); return Math.hypot(nx - cx, ny - cy) <= PR; };
-for (let j = 0; j < crater.h; j++) for (let i = 0; i < crater.w; i++) blocked[idx(crater.x + i, crater.y + j)] = 4;
-const START = {x: 12, y: 32};
-const keep = [[8, 31, 6], [55, 8, 5], [START.x, START.y, 3]];
-function field(cx, cy, n) {
-  let k = 0, tries = 0;
-  while (k < n && tries < 300) {
-    tries++;
-    const x = cx + Math.round((R() - .5) * 6), y = cy + Math.round((R() - .5) * 4);
-    if (!inb(x, y) || blocked[idx(x, y)]) continue;
-    const o = {x, y, amt: 200, max: 200};
-    ores.push(o); oreAt.set(idx(x, y), o); blocked[idx(x, y)] = 2; k++;
-  }
-  keep.push([cx, cy, 4]);
-}
-field(4, 23, 7); field(23, 38, 6); field(34, 17, 8); field(50, 30, 7); field(43, 6, 5);
+const uplink = addB('uplink', 5, 29, true);
+const START = {x: 11, y: 31};
+const keep = [[6.5, 30.5, 7], [START.x, START.y, 3]];
 for (let c = 0; c < 64; c++) {
   let x = Math.floor(R() * MW), y = Math.floor(R() * MH);
   const n = 1 + Math.floor(R() * 6);
@@ -162,19 +169,6 @@ for (let c = 0; c < 64; c++) {
     x += Math.round((R() - .5) * 2.4); y += Math.round((R() - .5) * 2.4);
   }
 }
-// make sure every ore field and the crater can be reached: clear rocks around anything cut off
-(function connect() {
-  const seen = new Uint8Array(MW * MH), q = [idx(START.x, START.y)]; seen[q[0]] = 1;
-  while (q.length) { const c = q.pop(), x = c % MW, y = (c - x) / MW;
-    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const n = idx(nx, ny); if (!seen[n] && !blocked[n]) { seen[n] = 1; q.push(n); } } }
-  const reach = (x, y) => [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => inb(x + dx, y + dy) && seen[idx(x + dx, y + dy)]);
-  let fixed = false;
-  const fix = (cx, cy) => { for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (inb(cx + i, cy + j) && blocked[idx(cx + i, cy + j)] === 1) { blocked[idx(cx + i, cy + j)] = 0; fixed = true; } };
-  for (const o of ores) if (!reach(o.x, o.y)) fix(o.x, o.y);
-  let cr = false; for (let j = 0; j < crater.h; j++) for (let i = 0; i < crater.w; i++) if (reach(crater.x + i, crater.y + j)) cr = true;
-  if (!cr) fix(crater.x + 2, crater.y + 5);
-  if (fixed) connect();
-})();
 
 /* ---------- pixel art ---------- */
 function vnoise(cell) {
@@ -203,89 +197,92 @@ const groundCv = mk(WW, WH), g = groundCv.getContext('2d');
     a[i] = q(r); a[i + 1] = q(gg); a[i + 2] = q(b); a[i + 3] = 255;
   }
   g.putImageData(img, 0, 0);
-  // cracks
   g.fillStyle = 'rgba(25,20,16,.55)';
   for (let k = 0; k < 70; k++) { let x = R() * WW, y = R() * WH, a2 = R() * 6.28; for (let s = 0; s < 30; s++) { g.fillRect(x | 0, y | 0, 1, 1); a2 += (R() - .5) * .9; x += Math.cos(a2); y += Math.sin(a2); } }
-  // landing pad around the refinery
-  const px = (refinery.x - 1) * T, py = (refinery.y - 1) * T, pw = (refinery.w + 3) * T, ph = (refinery.h + 3) * T;
+  // landing pad around the uplink dish
+  const px = (uplink.x - 1) * T, py = (uplink.y - 1) * T, pw = (uplink.w + 3) * T, ph = (uplink.h + 2) * T;
   g.fillStyle = '#3d3d38'; g.fillRect(px, py, pw, ph);
   g.fillStyle = '#4a4a44'; for (let y = py; y < py + ph; y += 16) for (let x = px; x < px + pw; x += 16) g.fillRect(x + 1, y + 1, 14, 14);
   g.fillStyle = '#56564e'; for (let y = py; y < py + ph; y += 16) for (let x = px; x < px + pw; x += 16) g.fillRect(x + 1, y + 1, 14, 1);
   g.fillStyle = '#d9b227'; for (let x = px; x < px + pw; x += 8) { g.fillRect(x, py, 4, 2); g.fillRect(x, py + ph - 2, 4, 2); }
-  // rocks
   const rockPal = ['#1d1a16', '#2e2924', '#433c34', '#5a5146', '#71665a', '#8b7f70'];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (blocked[idx(x, y)] === 1) {
     const cx = x * T + 8 + Math.round((R() - .5) * 3), cy = y * T + 9 + Math.round((R() - .5) * 3);
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx + 2, cy + 4, 9, 5, 0, 0, 7); g.fill();
     blob(g, cx, cy, 8 + Math.floor(R() * 2), 7 + Math.floor(R() * 2), rockPal);
   }
-  // the crater
-  const cx = (crater.x + 2) * T, cy = (crater.y + 2) * T;
-  blob(g, cx, cy, 40, 30, ['#2a241e', '#3e362d', '#5a4f42', '#776a59', '#8f8170']);
-  blob(g, cx + 2, cy + 2, 30, 21, ['#0b0907', '#120f0c', '#1a1612', '#221d17']);
-  blob(g, cx + 4, cy + 4, 16, 11, ['#050403', '#080605', '#0c0a08']);
-  g.fillStyle = '#0b0907';
-  for (let k = 0; k < 9; k++) { let a2 = k / 9 * 6.28 + R() * .4, r = 34, x = cx + Math.cos(a2) * r, y = cy + Math.sin(a2) * r * .75; for (let s = 0; s < 26; s++) { g.fillRect(x | 0, y | 0, 2, 1); a2 += (R() - .5) * .5; x += Math.cos(a2) * 1.2; y += Math.sin(a2) * .9; } }
 })();
 
 function sprite(w, h, f) { const c = mk(w, h), x = c.getContext('2d'); f((a, b, cw, ch, col) => { x.fillStyle = col; x.fillRect(a, b, cw, ch); }, x); return c; }
-const orePal = ['#2a1308', '#5c2a12', '#8f4419', '#c26a26', '#e8943a', '#ffc35a'];
-for (const o of ores) {
-  o.spr = [2, 3, 4].map(n => sprite(16, 16, (r, x) => {
-    x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(2, 12, 12, 3);
-    for (let k = 0; k < n; k++) blob(x, 4 + Math.floor(R() * 8), 6 + Math.floor(R() * 5), 3 + Math.floor(R() * 2), 3 + Math.floor(R() * 2), orePal);
-    r(5 + Math.floor(R() * 6), 5 + Math.floor(R() * 4), 1, 1, '#fff2c0');
-  }));
-}
-const refSpr = on => sprite(64, 72, r => {
-  r(0, 60, 64, 12, '#24241f'); r(0, 60, 64, 1, '#4a4a42');
-  r(4, 34, 38, 28, '#45463f'); r(4, 28, 38, 6, '#62635a'); r(4, 28, 38, 1, '#7f8075'); r(4, 61, 38, 1, '#2a2a26');
-  for (let i = 0; i < 5; i++) { r(8 + i * 7, 40, 4, 5, on ? '#ffcf6a' : '#151513'); if (on) r(8 + i * 7, 40, 4, 1, '#fff0b8'); }
-  r(18, 50, 10, 12, '#1e1f1c'); for (let i = 0; i < 5; i++) r(18 + i * 2, 48, 1, 2, '#d9b227');
-  const tc = ['#2c2d29', '#3a3b36', '#4a4b44', '#5c5d55', '#6f7066', '#5c5d55', '#4a4b44', '#3a3b36'];
-  for (let i = 0; i < 16; i++) r(44 + i, 26, 1, 34, tc[i >> 1]);
-  r(44, 24, 16, 3, '#7a7b70'); r(46, 22, 12, 2, '#8a8b80');
-  for (let k = 0; k < 3; k++) r(44, 32 + k * 9, 16, 1, '#22231f');
-  r(12, 8, 6, 22, '#3a3b36'); r(13, 8, 2, 22, '#55564e'); r(11, 6, 8, 3, '#22231f');
-  r(38, 46, 8, 3, '#5c5d55'); r(38, 46, 8, 1, '#7a7b70');
-  r(30, 18, 1, 10, '#6f7066');
-  r(4, 56, 38, 2, on ? '#6fd06a' : '#3a2a22');
-});
-const genSpr = on => sprite(32, 42, r => {
-  r(0, 32, 32, 10, '#24241f'); r(0, 32, 32, 1, '#4a4a42');
-  r(3, 12, 26, 24, '#4b4d47'); r(3, 8, 26, 5, '#6a6c63'); r(3, 8, 26, 1, '#85877c');
-  for (let i = 0; i < 4; i++) { r(5, 15 + i * 5, 3, 3, '#33352f'); r(24, 15 + i * 5, 3, 3, '#33352f'); }
-  r(10, 14, 12, 12, '#232a2e'); r(12, 16, 8, 8, on ? '#5ac8f0' : '#1c2226'); if (on) r(14, 18, 4, 4, '#c8f4ff');
-  r(3, 34, 26, 2, '#d9b227'); for (let i = 0; i < 7; i++) r(4 + i * 4, 34, 2, 2, '#1a1a16');
-  r(14, 2, 4, 7, '#55574f'); r(13, 1, 6, 2, on ? '#9fe8ff' : '#3a3c36');
-});
-const mastSpr = sprite(16, 44, r => {
-  r(2, 36, 12, 8, '#2a2a26'); r(2, 36, 12, 1, '#55564e'); r(4, 30, 8, 7, '#4b4d47');
-  r(7, 6, 2, 25, '#6f7066'); r(7, 6, 1, 25, '#8a8b80'); for (let k = 0; k < 4; k++) r(6, 10 + k * 6, 4, 1, '#3a3b36');
-});
-const depotSpr = sprite(32, 38, r => {
-  r(0, 28, 32, 10, '#24241f'); r(0, 28, 32, 1, '#4a4a42');
-  r(2, 10, 28, 22, '#4a473f'); r(2, 6, 28, 5, '#67645a'); r(2, 6, 28, 1, '#827f73');
-  r(6, 16, 20, 16, '#1c1b18'); r(8, 24, 16, 8, '#a4521f'); r(10, 22, 10, 4, '#d9822b'); r(12, 22, 3, 1, '#ffc35a'); r(18, 25, 2, 1, '#ffc35a');
-  r(2, 30, 28, 2, '#d9b227'); for (let i = 0; i < 7; i++) r(3 + i * 4, 30, 2, 2, '#1a1a16');
-});
-const SPR = {refinery: [refSpr(false), refSpr(true)], generator: [genSpr(false), genSpr(true)], mast: [mastSpr, mastSpr], depot: [depotSpr, depotSpr]};
-const rigSpr = (f, carry, work) => sprite(16, 16, r => {
+const ell = (x, cx, cy, rx, ry, col) => { x.fillStyle = col; for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) if ((dx / rx) ** 2 + (dy / ry) ** 2 <= 1) x.fillRect(cx + dx, cy + dy, 1, 1); };
+const pad = (r, w, y) => { r(0, y, w, 12, '#24241f'); r(0, y, w, 1, '#4a4a42'); };
+const SPR = {
+  uplink: sprite(48, 62, (r, x) => {
+    pad(r, 48, 50);
+    r(15, 40, 18, 12, '#4b4d47'); r(15, 40, 18, 1, '#6a6c63'); r(19, 44, 10, 4, '#1c2226');
+    r(21, 22, 6, 19, '#5c5d55'); r(22, 22, 2, 19, '#7a7b70');
+    ell(x, 24, 19, 20, 12, '#4f514a'); ell(x, 24, 18, 18, 10, '#8f9187'); ell(x, 25, 18, 14, 7, '#b4b6ab'); ell(x, 26, 19, 8, 4, '#d6d8cd');
+    r(25, 6, 1, 13, '#3a3b36'); r(23, 4, 5, 3, '#3a3b36');
+  }),
+  router: sprite(32, 40, r => {
+    pad(r, 32, 30);
+    r(2, 14, 28, 18, '#3b4650'); r(2, 12, 28, 3, '#5a6874'); r(2, 12, 28, 1, '#7d8c98'); r(2, 31, 28, 1, '#232a30');
+    r(5, 18, 22, 8, '#161b1f'); for (let i = 0; i < 6; i++) r(6 + i * 4, 20, 2, 3, '#2a3238');
+    r(6, 2, 2, 11, '#6f7066'); r(24, 2, 2, 11, '#6f7066'); r(5, 1, 4, 2, '#8a8b80'); r(23, 1, 4, 2, '#8a8b80');
+    r(2, 28, 28, 2, '#d9b227'); for (let i = 0; i < 7; i++) r(3 + i * 4, 28, 2, 2, '#1a1a16');
+  }),
+  vm: sprite(32, 46, r => {
+    pad(r, 32, 36);
+    r(3, 4, 26, 34, '#34373e'); r(3, 2, 26, 3, '#4e525b'); r(3, 2, 26, 1, '#6c717c'); r(3, 37, 26, 1, '#1d1f23');
+    for (let i = 0; i < 4; i++) { r(5, 7 + i * 7, 22, 5, '#1a1c20'); r(5, 7 + i * 7, 22, 1, '#0e0f12'); }
+    r(3, 35, 26, 2, '#d9b227'); for (let i = 0; i < 6; i++) r(4 + i * 4, 35, 2, 2, '#1a1a16');
+  }),
+  control: sprite(32, 48, (r, x) => {
+    pad(r, 32, 38);
+    r(6, 14, 20, 26, '#3e4048'); r(6, 14, 20, 1, '#6a6c74'); r(8, 18, 16, 10, '#14181c'); r(8, 31, 16, 6, '#2c2e35');
+    r(14, 2, 4, 12, '#6a6c74'); r(15, 2, 1, 12, '#8a8c94');
+    ell(x, 16, 11, 13, 4, '#55585f'); ell(x, 16, 11, 10, 2, '#2a2d33');
+    r(6, 37, 20, 2, '#d9b227');
+  }),
+  db: sprite(32, 42, (r, x) => {
+    pad(r, 32, 32);
+    for (let k = 2; k >= 0; k--) { const y = 8 + k * 8; ell(x, 16, y + 8, 12, 3, '#2c333b'); r(4, y, 24, 8, '#45505c'); r(4, y, 4, 8, '#5d6a78'); r(24, y, 4, 8, '#323a43'); }
+    ell(x, 16, 8, 12, 3, '#7d8a98'); ell(x, 16, 8, 9, 2, '#95a3b2');
+  }),
+  cache: sprite(16, 28, r => {
+    pad(r, 16, 20);
+    r(2, 6, 12, 16, '#3f3a4a'); r(2, 4, 12, 3, '#5d5670'); r(2, 4, 12, 1, '#7c7492'); r(2, 21, 12, 1, '#25222c');
+    r(8, 8, 3, 3, '#ffd84a'); r(6, 11, 4, 2, '#ffd84a'); r(5, 13, 3, 3, '#ffd84a'); r(9, 11, 1, 1, '#fff2b0');
+  }),
+  firewall: sprite(16, 34, r => {
+    pad(r, 16, 26);
+    r(4, 12, 8, 16, '#4a3a34'); r(4, 12, 8, 1, '#6e5a50'); r(3, 23, 10, 4, '#3a2d28');
+    r(4, 3, 8, 10, '#2a1d18'); r(5, 4, 6, 8, '#a8401c');
+  }),
+  monitor: sprite(16, 44, r => {
+    r(2, 36, 12, 8, '#2a2a26'); r(2, 36, 12, 1, '#55564e'); r(4, 30, 8, 7, '#4b4d47'); r(5, 31, 6, 4, '#14181c');
+    r(7, 6, 2, 25, '#6f7066'); r(7, 6, 1, 25, '#8a8b80'); for (let k = 0; k < 4; k++) r(6, 10 + k * 6, 4, 1, '#3a3b36');
+  })
+};
+const rigSpr = (f, work) => sprite(16, 16, r => {
   r(2, 10, 12, 4, '#1c1c1a'); r(2, 10, 12, 1, '#3a3a36'); for (let i = 0; i < 6; i++) r(2 + ((i * 2 + f) % 12), 13, 1, 1, '#5a5a52');
   r(3, 5, 10, 6, '#c9a227'); r(3, 5, 10, 1, '#ecd27a'); r(3, 9, 10, 2, '#8c6f17');
   r(8, 6, 4, 2, '#5fd0e6'); r(8, 6, 4, 1, '#b8f2ff'); r(12, 6, 1, 2, '#2a2a26');
   r(4, 2, 1, 3, '#6f6f68'); r(4, 1, 1, 1, '#e0533f');
   r(11, 4, 3, 1, '#9a9a92'); r(13, 5, 1, 3, '#9a9a92'); r(14, 8, 1, 1, work ? '#fff2a0' : '#6f6f68');
-  if (carry) { r(5, 2, 4, 3, '#d9822b'); r(6, 2, 1, 1, '#ffc35a'); r(5, 4, 4, 1, '#8a3f14'); }
 });
-const RIG = [0, 1].map(c => [0, 1].map(f => [0, 1].map(w => rigSpr(f, c, w))));
+const RIG = [0, 1].map(f => [0, 1].map(w => rigSpr(f, w)));
+const PCOL = {page: ['#8fe36b', '#2f5a1f'], data: ['#5ac8f0', '#1d4a5c'], hack: ['#d36bff', '#4a1d5c']};
 
-/* ---------- units, state ---------- */
-const w = {x: START.x * T + 8, y: START.y * T + 8, dir: 1, path: [], task: null, carry: 0, timer: 0, f: 0, ft: 0, work: false};
-let oreN = 50, sel = w, mode = null, menu = 'main', placing = null, won = false, found = false, timeT = 0;
+/* ---------- state ---------- */
+const w = {x: START.x * T + 8, y: START.y * T + 8, dir: 1, path: [], task: null, timer: 0, f: 0, ft: 0, work: false};
+let credits = 350, sel = w, mode = null, menu = 'main', placing = null, timeT = 0;
+let served = 0, failed = 0, firstData = false, autoscale = false, ended = false;
+let trafficOn = false, tStart = 0, spawnAcc = 0, mult = 1, dataOn = false, hackOn = false, hackWave = false, leak = false;
 const cam = {x: 0, y: 0};
-let S = 2, shake = 0, tremT = 13, tremN = 0, visT = 0, infoT = 0;
-const parts = [], marks = [], flashes = [];
+let S = 2, shake = 0, visT = 0, infoT = 0, autoT = 0;
+const parts = [], marks = [], flashes = [], packets = [], timers = [];
+const later = (s, f) => timers.push({t: timeT + s, f});
 const flash = o => { for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i].o === o) flashes.splice(i, 1); flashes.push({o, t: .75}); };
 const keys = new Set();
 const mouse = {x: -1, y: -1, in: false, touch: false};
@@ -298,12 +295,7 @@ function tone(f, d, v, type = 'square') {
   o.type = type; o.frequency.value = f; gn.gain.setValueAtTime(v, t); gn.gain.exponentialRampToValueAtTime(.0001, t + d);
   o.connect(gn).connect(ac.destination); o.start(); o.stop(t + d + .02);
 }
-function rumble(d) {
-  if (!soundOn || !ac) return;
-  const n = ac.sampleRate * d, b = ac.createBuffer(1, n, ac.sampleRate), x = b.getChannelData(0);
-  let last = 0; for (let i = 0; i < n; i++) { last = last * .97 + (Math.random() * 2 - 1) * .03; x[i] = last * 6 * Math.sin(Math.PI * i / n); }
-  const s = ac.createBufferSource(), gn = ac.createGain(); gn.gain.value = .5; s.buffer = b; s.connect(gn).connect(ac.destination); s.start();
-}
+const alarm = () => { tone(440, .12, .04); setTimeout(() => tone(330, .18, .04), 140); };
 $('snd').addEventListener('click', () => {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
   soundOn = !soundOn && !!ac;
@@ -316,8 +308,21 @@ function msg(t, cls) {
   const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls;
   const log = $('log'); log.appendChild(p);
   while (log.children.length > 5) log.firstChild.remove();
-  setTimeout(() => { p.style.opacity = 0; setTimeout(() => p.remove(), 1000); }, 6500);
+  setTimeout(() => { p.style.opacity = 0; setTimeout(() => p.remove(), 1000); }, 7000);
 }
+// advice that repeats at most every 30 seconds
+const TIPS = {
+  noroute: ['Okafor: Requests are bouncing off the dish. We need a Router.', 'm'],
+  novm:    ['Okafor: The router has nowhere to send requests. Build a VM inside its ring.', 'm'],
+  queue:   ['Okafor: Requests are piling up at the router. Add pods or another VM.', 'm'],
+  timeout: ['Requests are timing out: the servers can’t keep up.', 'w'],
+  nodb:    ['Okafor: Data requests failed: their VM has no Database in range.', 'm'],
+  crash:   ['A pod crashed. Right-click its VM with the Rigger to restart it, or build a Control plane.', 'w']
+};
+const tipT = {};
+function tip(k) { if (!k || !TIPS[k] || (tipT[k] ?? -99) > timeT - 30) return; tipT[k] = timeT; msg(...TIPS[k]); }
+function addObj(id, text) { if ($(id)) return; const li = document.createElement('li'); li.id = id; li.textContent = text; $('objs').appendChild(li); }
+const done = id => $(id) && $(id).classList.add('done');
 
 /* ---------- pathfinding (A*, 8 directions, no corner cutting) ---------- */
 const D8 = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
@@ -351,6 +356,100 @@ function nearestFree(tx, ty) {
   return null;
 }
 
+/* ---------- the network ---------- */
+const ctr = b => [(b.x + b.w / 2) * T, (b.y + b.h / 2) * T];
+const near = (a, b, r) => { const cx = a.x + a.w / 2, cy = a.y + a.h / 2, nx = Math.max(b.x, Math.min(cx, b.x + b.w)), ny = Math.max(b.y, Math.min(cy, b.y + b.h)); return Math.hypot(nx - cx, ny - cy) <= r; };
+const live = t => buildings.filter(b => b.done && b.type === t);
+function closestTo(list, b) { let best = null, bd = 1e9; const [x, y] = ctr(b); for (const o of list) { const [ox, oy] = ctr(o), d = Math.hypot(ox - x, oy - y); if (d < bd) { bd = d; best = o; } } return best; }
+const routerVMs = r => live('vm').filter(v => near(r, v, DEF.router.range));
+const vmRouters = v => live('router').filter(r => near(r, v, DEF.router.range));
+const vmDB = v => closestTo(live('db').filter(d => near(d, v, DEF.db.range)), v);
+const vmCache = v => closestTo(live('cache').filter(c => near(c, v, DEF.cache.range)), v);
+const routerFW = r => closestTo(live('firewall').filter(f => near(f, r, DEF.firewall.range)), r);
+const hasControl = () => live('control').length > 0;
+const needsRepair = v => v.type === 'vm' && v.done && (v.hacked || v.pods.some(o => o.s === 'crashed'));
+function links() {
+  const out = [];
+  for (const r of live('router')) {
+    const fw = routerFW(r);
+    if (fw) { out.push([uplink, fw]); out.push([fw, r]); } else out.push([uplink, r]);
+    for (const v of routerVMs(r)) out.push([r, v]);
+  }
+  for (const v of live('vm')) { const d = vmDB(v), c = vmCache(v); if (d) out.push([v, d]); if (c) out.push([v, c]); }
+  return out;
+}
+
+// packets travel along cables between building centres
+const SPEED_P = 120, TIMEOUT = 10;
+function go(p, b, then) { const [x, y] = ctr(b); p.tx = x; p.ty = y - 4; p.then = then; p.moving = true; p.hidden = false; p.wait = 0; }
+function hold(p, s, then) { p.moving = false; p.hidden = true; p.wait = s; p.then = then; }
+function finish(p) {
+  p.dead = true; p.then = null;
+  if (p.pod && p.pod.p === p) { p.pod.p = null; if (p.pod.s === 'busy') p.pod.s = 'idle'; }
+  p.pod = null;
+  if (p.rIn) { p.rIn.inflight--; p.rIn = null; }
+  if (p.dbq) { p.dbq.active--; p.dbq = null; }
+}
+function fail(p, why) {
+  if (p.dead) return;
+  finish(p);
+  if (p.kind === 'hack') return;       // a hacker giving up is not a failed request
+  failed++; parts.push({x: p.x, y: p.y - 4, vx: 0, vy: -10, life: .9, txt: 'x', c: '#ff5a4a'}); tip(why);
+}
+function serve(p, cr) {
+  if (p.dead) return;
+  finish(p); served++; credits += cr;
+  parts.push({x: p.x, y: p.y - 6, vx: 0, vy: -12, life: .9, txt: '+' + cr, c: '#ffc35a'});
+  if (!$('o1').classList.contains('done')) { done('o1'); msg('Okafor: First request answered. The relay is live!', 'm'); }
+  if (p.kind === 'data' && !firstData) { firstData = true; done('o3'); }
+}
+function spawn() {
+  const kind = hackOn && Math.random() < (hackWave ? .15 : .015) ? 'hack' : dataOn && Math.random() < .4 ? 'data' : 'page';
+  const [x, y] = ctr(uplink), p = {kind, x, y: y - 22, born: timeT};
+  packets.push(p);
+  const rs = live('router'); if (!rs.length) { fail(p, 'noroute'); return; }
+  const r = rs.reduce((a, b) => a.queue.length + a.inflight <= b.queue.length + b.inflight ? a : b);
+  r.inflight++; p.rIn = r;
+  const toRouter = () => go(p, r, () => { p.rIn = null; r.inflight--; p.moving = false; p.at = r; r.queue.push(p); });
+  const fw = routerFW(r);
+  if (fw) go(p, fw, () => {
+    fw.blink = .25;
+    if (p.kind === 'hack' && Math.random() < .9) {
+      fw.stopped++; finish(p); tone(1200, .05, .03);
+      for (let k = 0; k < 6; k++) parts.push({x: p.x, y: p.y, vx: (Math.random() - .5) * 50, vy: -Math.random() * 40, life: .4, c: k % 2 ? '#ff9a3a' : '#d36bff', s: 1, gr: 80});
+      if (!$('o4') || !$('o4').classList.contains('done')) { done('o4'); msg('Firewall stopped a hacker.', 'g'); }
+    } else toRouter();
+  });
+  else toRouter();
+}
+function atVM(p) {
+  const v = p.vm;
+  if (v.hacked || !p.pod || p.pod.p !== p) { fail(p, 'timeout'); return; }
+  if (p.kind === 'hack') { finish(p); compromise(v); return; }
+  const back = () => go(p, v, () => { if (v.hacked || !p.pod || p.pod.p !== p) fail(p); else serve(p, 4); });
+  hold(p, .9, () => {
+    if (p.kind === 'page') { serve(p, 3); return; }
+    const c = vmCache(v);
+    if (c && Math.random() < .6) { go(p, c, () => { c.blink = .2; hold(p, .1, back); }); return; }
+    const d = vmDB(v); if (!d) { fail(p, 'nodb'); return; }
+    go(p, d, () => { p.moving = false; p.hidden = true; d.q.push(p); });
+    p.back = back;
+  });
+}
+function compromise(v) {
+  if (v.hacked) return;
+  v.hacked = true; v.blink = 1;
+  for (const o of v.pods) if (o.p) fail(o.p, '');
+  alarm(); shake = reduce ? 0 : .4;
+  msg('Marr: A hacker got into a VM! It has stopped answering. Right-click it with the Rigger to patch it.', 'm');
+}
+function deployPod(v, quiet) {
+  if (!hasControl()) { if (!quiet) { msg('Adding pods needs a Control plane.'); tone(160, .15, .04); } return false; }
+  if (v.pods.length >= 4) { if (!quiet) msg('This VM is full: 4 pods at most.'); return false; }
+  if (credits < 25) { if (!quiet) { msg('Not enough credits.'); tone(160, .15, .04); } return false; }
+  credits -= 25; v.pods.push({s: 'boot', t: 3, p: null}); if (!quiet) tone(700, .05, .03); renderCmd(); return true;
+}
+
 /* ---------- orders ---------- */
 function orderMove(tx, ty) {
   const t = nearestFree(tx, ty); if (!t) return;
@@ -359,32 +458,17 @@ function orderMove(tx, ty) {
   w.task = {type: 'move'}; w.path = p; w.work = false;
   marks.push({x: t[0] * T + 8, y: t[1] * T + 8, t: .6}); tone(520, .05, .03);
 }
-function orderGather(o) {
-  const p = pathTo({x: o.x, y: o.y, w: 1, h: 1});
-  if (!p) { msg("The Rigger can't reach that ore."); return; }
-  w.task = {type: 'gather', ore: o, phase: w.carry ? 'toDrop' : 'toOre'}; w.path = w.carry ? (dropPath() || []) : p; w.work = false;
-  tone(620, .05, .03);
-}
-function orderBuild(b) {
+function orderWork(b, type) {
   const p = pathTo(b);
-  if (!p) { msg("The Rigger can't reach the site."); return; }
-  w.task = {type: 'build', b, phase: 'toSite'}; w.path = p; w.work = false; tone(620, .05, .03);
-}
-function returnCargo(b) {
-  const p = pathTo(b); if (!p) { msg("The Rigger can't reach that."); return; }
-  const [sx, sy] = wt(); w.task = {type: 'gather', ore: oreNear(sx, sy, 10), phase: 'toDrop', drop: b}; w.path = p; w.work = false; tone(620, .05, .03);
+  if (!p) { msg("The Rigger can't reach that."); return; }
+  w.task = {type, b, phase: 'toSite'}; w.path = p; w.work = false; tone(620, .05, .03);
 }
 function stop() { w.task = null; w.path = []; w.work = false; }
-function drops() { return buildings.filter(b => b.done && (b.type === 'refinery' || b.type === 'depot')); }
-function nearestDrop() { let best = null, bd = 1e9; for (const b of drops()) { const d = Math.hypot(b.x + b.w / 2 - w.x / T, b.y + b.h / 2 - w.y / T); if (d < bd) { bd = d; best = b; } } return best; }
-function dropPath() { const b = nearestDrop(); return b ? pathTo(b) : null; }
-function oreNear(x, y, r) { let best = null, bd = r; for (const o of ores) { if (!explored[idx(o.x, o.y)]) continue; const d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; best = o; } } return best; }
 function smart(tx, ty) {
   if (!inb(tx, ty)) return;
-  const o = oreAt.get(idx(tx, ty)), b = bAt[idx(tx, ty)];
-  if (o && explored[idx(tx, ty)]) { orderGather(o); flash(o); }
-  else if (b && !b.done) { orderBuild(b); flash(b); }
-  else if (b && w.carry && drops().includes(b)) { returnCargo(b); flash(b); }
+  const b = bAt[idx(tx, ty)];
+  if (b && !b.done) { orderWork(b, 'build'); flash(b); }
+  else if (b && needsRepair(b)) { orderWork(b, 'repair'); flash(b); }
   else if (b) { orderMove(tx, ty); flash(b); }
   else orderMove(tx, ty);
 }
@@ -398,33 +482,54 @@ function canPlace(type, x, y) {
 }
 function place(type, x, y) {
   const d = DEF[type];
-  if (oreN < d.cost) { msg('Not enough ore.'); tone(160, .15, .04); return false; }
+  if (credits < d.cost) { msg('Not enough credits.'); tone(160, .15, .04); return false; }
   if (!canPlace(type, x, y)) { msg("Can't build there."); tone(160, .15, .04); return false; }
-  oreN -= d.cost; const b = addB(type, x, y, false); b.time = d.time;
-  orderBuild(b); return true;
+  credits -= d.cost; const b = addB(type, x, y, false);
+  orderWork(b, 'build'); return true;
 }
-function cancelBuild(b) { if (b.done) return; oreN += Math.floor(DEF[b.type].cost * .75); if (w.task && w.task.b === b) stop(); removeB(b); sel = null; msg(DEF[b.type].name + ' cancelled. 75% of the ore returned.'); renderCmd(); }
-function removeOre(o) { blocked[idx(o.x, o.y)] = 0; oreAt.delete(idx(o.x, o.y)); ores.splice(ores.indexOf(o), 1); }
+function cancelBuild(b) { if (b.done) return; credits += Math.floor(DEF[b.type].cost * .75); if (w.task && w.task.b === b) stop(); removeB(b); sel = null; msg(DEF[b.type].name + ' cancelled. 75% of the credits returned.'); renderCmd(); }
+// would a building placed here connect to the network?
+function connects(type, x, y) {
+  const d = DEF[type], gb = {x, y, w: d.w, h: d.h};
+  if (type === 'vm') return live('router').some(r => near(r, gb, DEF.router.range));
+  if (type === 'db' || type === 'cache') return live('vm').some(v => near(gb, v, d.range));
+  if (type === 'firewall') return live('router').some(r => near(gb, r, d.range));
+  return null;
+}
+
+/* ---------- events ---------- */
+const EVENTS = [
+  {t: 80, f: () => { if (!hasControl()) msg('Vale: Marshal, build a Control plane. It lets your VMs run more pods and restarts the ones that crash.', 'm'); }},
+  {t: 120, f: () => { addObj('o3', 'Store colonist data: build a Database near your VMs.'); msg('Okafor: In 30 seconds the colonists start asking for their saved records. Those blue requests need a Database in range of their VM.', 'm'); }},
+  {t: 150, f: () => { dataOn = true; msg('Blue data requests are coming in.', 'w'); }},
+  {t: 210, f: () => { hackOn = true; addObj('o4', 'Keep hackers out: build a Firewall next to your Router.'); msg('Marr: Someone is probing the relay. The purple packets are hackers. A Firewall by the router stops them.', 'm'); }},
+  {t: 300, warn: 'A supply convoy is docking: traffic spike', f: () => { mult = 2.5; alarm(); msg('Traffic spike! A supply convoy is docking.', 'w'); later(25, () => { mult = 1; msg('Traffic is back to normal.', 'g'); }); }},
+  {t: 370, warn: 'A bad software update is rolling out', f: () => { leak = true; alarm(); msg('Okafor: A bad update went out. Pods are crashing all over. Hold on for 40 seconds.', 'm'); later(40, () => { leak = false; msg('Update rolled back. Pods are stable again.', 'g'); }); }},
+  {t: 440, warn: 'A hacker swarm is coming', f: () => { hackWave = true; alarm(); msg('Marr: Here they come. A swarm of hackers is hiding in the traffic.', 'm'); later(25, () => { hackWave = false; msg('The hacker swarm has passed.', 'g'); }); }},
+  {t: 500, warn: 'Colony rush hour starts', f: () => { mult = 3; alarm(); msg('Rush hour! Every colony is online at once.', 'w'); later(30, () => { mult = 1; msg('Rush hour is over.', 'g'); }); }}
+];
 
 /* ---------- simulation ---------- */
-const SPEED = 46;
+const SPEED = 50;
 function spark(x, y) { for (let k = 0; k < 2; k++) parts.push({x, y, vx: (Math.random() - .5) * 40, vy: -Math.random() * 40, life: .35, c: Math.random() < .5 ? '#fff2a0' : '#ffb84a', s: 1, gr: 90}); }
+const ONLINE = {
+  router: 'Router online. It hands each request to a VM inside its ring.',
+  vm: 'VM online. It runs one pod, and each pod answers one request at a time.',
+  control: 'Control plane online. Select a VM to add pods. Crashed pods now restart by themselves.',
+  db: 'Database online. VMs in its ring can answer blue data requests.',
+  cache: 'Cache online. Many data requests near it will skip the database.',
+  firewall: 'Firewall online. It checks everything going into routers in its ring.',
+  monitor: 'Monitor online. You will get a warning before trouble hits.'
+};
 function complete(b) {
   b.done = true; tone(780, .12, .05); tone(1040, .18, .04);
-  msg(DEF[b.type].name + ' complete.', 'g');
-  if (b.type === 'generator') {
-    if (powers(b.x, b.y, b.w, b.h) && !refinery.powered) {
-      refinery.powered = true; $('o1').classList.add('done');
-      msg('Refinery power restored. Halden-4 is back online.', 'g');
-      msg('Okafor: Nice work, Marshal. Fuel lines are pressurising.', 'm');
-    } else if (!refinery.powered) msg('This generator is too far from the refinery. Build one inside the blue ring.');
-  }
-  if (b.type === 'mast') msg('Sensor mast online. Scanning the area.');
+  msg(ONLINE[b.type], 'g');
+  if (b.type === 'vm' && !vmRouters(b).length) msg('This VM is outside every router’s ring, so it gets no requests.', 'w');
   renderCmd();
 }
 function step(dt) {
   timeT += dt;
-  // movement
+  // Rigger movement and work
   if (w.path.length) {
     const [nx, ny] = w.path[0], tx = nx * T + 8, ty = ny * T + 8, dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy), s = SPEED * dt;
     if (Math.abs(dx) > .5) w.dir = dx > 0 ? 1 : -1;
@@ -435,77 +540,119 @@ function step(dt) {
   if (t && !w.path.length) {
     const [sx, sy] = wt();
     if (t.type === 'move') stop();
-    else if (t.type === 'gather') {
-      if (t.phase === 'toOre') {
-        if (!ores.includes(t.ore)) { const o = oreNear(sx, sy, 8); if (o) orderGather(o); else { stop(); msg('No more ore nearby.'); } }
-        else if (adj(sx, sy, {x: t.ore.x, y: t.ore.y, w: 1, h: 1})) { t.phase = 'mining'; w.timer = 2; w.work = true; w.dir = t.ore.x * T + 8 >= w.x ? 1 : -1; }
-        else { const p = pathTo({x: t.ore.x, y: t.ore.y, w: 1, h: 1}); if (p && p.length) w.path = p; else stop(); }
-      } else if (t.phase === 'mining') {
-        w.timer -= dt;
-        if (Math.random() < dt * 12) { spark(w.x + 7 * w.dir, w.y - 2); if (Math.random() < .3) tone(1400 + Math.random() * 600, .03, .015); }
-        if (w.timer <= 0) {
-          const take = Math.min(8, t.ore.amt); t.ore.amt -= take; w.carry = take; w.work = false;
-          if (t.ore.amt <= 0) { removeOre(t.ore); }
-          const p = dropPath(); if (!p) { stop(); msg('No drop-off point.'); } else { t.phase = 'toDrop'; w.path = p; }
-        }
-      } else if (t.phase === 'toDrop') {
-        const b = t.drop && drops().includes(t.drop) ? t.drop : nearestDrop();
-        if (b && adj(sx, sy, b)) { t.drop = null;
-          oreN += w.carry; parts.push({x: w.x, y: w.y - 14, vx: 0, vy: -14, life: 1, txt: '+' + w.carry, c: '#ffc35a'}); w.carry = 0; tone(880, .06, .03);
-          let o = ores.includes(t.ore) ? t.ore : oreNear(sx, sy, 10);
-          if (o) { t.ore = o; t.phase = 'toOre'; w.path = pathTo({x: o.x, y: o.y, w: 1, h: 1}) || []; } else { const had = t.ore; stop(); if (had) msg('No more ore nearby.'); }
-          renderCmd();
-        } else { const p = b ? pathTo(b) : null; if (p && p.length) w.path = p; else stop(); }
-      }
-    } else if (t.type === 'build') {
-      if (!buildings.includes(t.b)) stop();
-      else if (t.phase === 'toSite') { if (adj(sx, sy, t.b)) { t.phase = 'building'; w.work = true; w.dir = t.b.x * T + t.b.w * 8 >= w.x ? 1 : -1; } else { const p = pathTo(t.b); if (p && p.length) w.path = p; else stop(); } }
+    else if (!buildings.includes(t.b)) stop();
+    else if (t.phase === 'toSite') {
+      if (adj(sx, sy, t.b)) { t.phase = 'work'; w.work = true; w.timer = 3; w.dir = t.b.x * T + t.b.w * 8 >= w.x ? 1 : -1; }
+      else { const p = pathTo(t.b); if (p && p.length) w.path = p; else stop(); }
+    } else {
+      if (Math.random() < dt * 14) { spark(w.x + 7 * w.dir, w.y - 2); if (Math.random() < .25) tone(1800 + Math.random() * 500, .02, .012); }
+      if (t.type === 'build') { t.b.progress = Math.min(1, t.b.progress + dt / t.b.time); if (t.b.progress >= 1) { stop(); complete(t.b); } }
       else {
-        t.b.progress = Math.min(1, t.b.progress + dt / t.b.time);
-        if (Math.random() < dt * 14) { spark(w.x + 7 * w.dir, w.y - 2); if (Math.random() < .25) tone(1800 + Math.random() * 500, .02, .012); }
-        if (t.b.progress >= 1) { stop(); complete(t.b); }
+        w.timer -= dt;
+        if (w.timer <= 0) {
+          const v = t.b; stop();
+          const wasHacked = v.hacked; v.hacked = false;
+          for (const o of v.pods) if (o.s === 'crashed') { o.s = 'boot'; o.t = 1; }
+          msg(wasHacked ? 'VM patched and back online.' : 'Pods restarted.', 'g'); tone(880, .08, .04); renderCmd();
+        }
       }
     }
   }
   if (!w.path.length && w.work) { w.ft += dt; if (w.ft > .2) { w.ft = 0; w.f ^= 1; } }
-  // visibility
-  visT -= dt;
-  if (visT <= 0) { visT = .15; updateVis(); }
-  // tremors
-  tremT -= dt;
-  if (tremT <= 0) {
-    tremT = 19; tremN++; shake = reduce ? 0 : 1.3; rumble(1.4);
-    if (tremN === 1) { msg('Tremor detected.'); msg('Marr: It came from the north-east. Nineteen seconds, like clockwork.', 'm'); }
-    else if (!found && tremN % 3 === 0) msg('Marr: Still north-east. Get eyes on it, Marshal.', 'm');
-    for (let k = 0; k < 40; k++) parts.push({x: cam.x + Math.random() * cv.width, y: cam.y + Math.random() * cv.height, vx: (Math.random() - .5) * 10, vy: -Math.random() * 6, life: 1 + Math.random(), c: 'rgba(160,140,115,.7)', s: 1});
+
+  // traffic
+  if (!trafficOn && ((live('router').length && live('vm').length) || timeT > 90)) {
+    trafficOn = true; tStart = timeT; msg('Okafor: Here they come. The first colonists are logging in.', 'm');
   }
+  if (trafficOn) {
+    spawnAcc += (0.5 + (timeT - tStart) * .006) * mult * dt;
+    while (spawnAcc >= 1) { spawnAcc--; spawn(); }
+  }
+  for (const e of EVENTS) {
+    if (e.warn && !e.warned && timeT >= e.t - 10) { e.warned = true; if (live('monitor').length) { msg('Monitor: ' + e.warn + ' in 10 seconds.', 'w'); tone(990, .08, .03); } }
+    if (!e.fired && timeT >= e.t) { e.fired = true; e.f(); }
+  }
+  for (let i = timers.length - 1; i >= 0; i--) if (timeT >= timers[i].t) { const f = timers[i].f; timers.splice(i, 1); f(); }
+
+  // routers hand requests to the least busy VM in range
+  for (const r of live('router')) {
+    r.queue = r.queue.filter(p => !p.dead);
+    const vms = routerVMs(r).filter(v => !v.hacked);
+    if (r.queue.length && !vms.length) tip('novm');
+    while (r.queue.length) {
+      let best = null, bf = 0;
+      for (const v of vms) { const f = v.pods.filter(o => o.s === 'idle').length; if (f > bf) { bf = f; best = v; } }
+      if (!best) break;
+      const p = r.queue.shift(), pod = best.pods.find(o => o.s === 'idle');
+      pod.s = 'busy'; pod.p = p; p.pod = pod; p.vm = best; p.at = null; r.blink = .2;
+      go(p, best, () => atVM(p));
+    }
+    if (r.queue.length > 8) tip('queue');
+  }
+  // databases answer up to 3 queries at a time
+  for (const d of live('db')) {
+    d.q = d.q.filter(p => !p.dead);
+    while (d.active < 3 && d.q.length) { const p = d.q.shift(); d.active++; p.dbq = d; p.wait = .6; p.then = () => { d.active--; p.dbq = null; p.back(); }; }
+  }
+  // pods crash now and then; a control plane restarts them
+  const ctl = hasControl();
+  for (const v of live('vm')) for (const o of v.pods) {
+    if ((o.s === 'idle' || o.s === 'busy') && !v.hacked && Math.random() < dt / (leak ? 25 : 240)) {
+      if (o.p) fail(o.p, ''); o.p = null; o.s = 'crashed'; o.t = 3; if (!ctl) tip('crash');
+    } else if (o.s === 'crashed' && ctl) { o.t -= dt; if (o.t <= 0) { o.s = 'boot'; o.t = 1.5; } }
+    else if (o.s === 'boot') { o.t -= dt; if (o.t <= 0) o.s = 'idle'; }
+  }
+  // autoscale
+  autoT -= dt;
+  if (autoT <= 0) { autoT = 1; if (autoscale && ctl) for (const r of live('router')) if (r.queue.length >= 3) { const v = routerVMs(r).find(v => !v.hacked && v.pods.length < 4); if (v) deployPod(v, true); } }
+  // move packets
+  for (let i = packets.length - 1; i >= 0; i--) {
+    const p = packets[i];
+    if (p.dead) { packets.splice(i, 1); continue; }
+    if (timeT - p.born > TIMEOUT) { fail(p, 'timeout'); packets.splice(i, 1); continue; }
+    if (p.moving) {
+      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), s = SPEED_P * dt;
+      if (d <= s) { p.x = p.tx; p.y = p.ty; p.moving = false; const f = p.then; p.then = null; if (f) f(); }
+      else { p.x += dx / d * s; p.y += dy / d * s; }
+    } else if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) { const f = p.then; p.then = null; if (f) f(); } }
+  }
+  for (const b of buildings) if (b.blink > 0) b.blink -= dt;
+
+  // shift clock, win and lose
+  const counted = served + failed, up = counted ? served / counted : 1;
+  if (!ended && timeT >= SHIFT) {
+    ended = true;
+    if (up >= .95) done('o2');
+    endScreen(true);
+  }
+
+  visT -= dt; if (visT <= 0) { visT = .15; updateVis(); }
   shake = Math.max(0, shake - dt);
-  // refinery smoke
-  if (refinery.powered && Math.random() < dt * 4) parts.push({x: refinery.x * T + 15, y: (refinery.y + refinery.h) * T - 66, vx: 4 + Math.random() * 4, vy: -12, life: 2.2, c: 'rgba(120,120,112,.5)', s: 2, grow: 1});
-  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; if (p.gr) p.vy += p.gr * dt; if (p.grow) p.s += dt * 1.5; }
-  for (let i = flashes.length - 1; i >= 0; i--) { flashes[i].t -= dt; if (flashes[i].t <= 0 || (!ores.includes(flashes[i].o) && !buildings.includes(flashes[i].o))) flashes.splice(i, 1); }
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; if (p.gr) p.vy += p.gr * dt; }
+  for (let i = flashes.length - 1; i >= 0; i--) { flashes[i].t -= dt; if (flashes[i].t <= 0 || !buildings.includes(flashes[i].o)) flashes.splice(i, 1); }
   for (let i = marks.length - 1; i >= 0; i--) { marks[i].t -= dt; if (marks[i].t <= 0) marks.splice(i, 1); }
-  // camera
   const cs = 300 * dt;
   if (keys.has('ArrowLeft') || (mouse.in && !mouse.touch && mouse.x >= 0 && mouse.x < 4)) cam.x -= cs;
   if (keys.has('ArrowRight') || (mouse.in && !mouse.touch && mouse.x > cv.width - 4)) cam.x += cs;
   if (keys.has('ArrowUp') || (mouse.in && !mouse.touch && mouse.y >= 0 && mouse.y < 4)) cam.y -= cs;
   if (keys.has('ArrowDown') || (mouse.in && !mouse.touch && mouse.y > cv.height - 4)) cam.y += cs;
   clampCam();
-  // win
-  if (!won && refinery.powered && found) { won = true; setTimeout(() => { $('win').classList.add('show'); $('keep').focus(); tone(660, .2, .05); tone(990, .4, .04); }, 2500); }
+}
+function endScreen(shiftOver) {
+  const counted = served + failed, up = counted ? served / counted : 1, pct = (up * 100).toFixed(1) + '%';
+  const good = shiftOver && up >= .95;
+  $('et').textContent = good ? 'Shift complete' : 'Shift over';
+  $('et').className = good ? '' : 'bad';
+  $('ep').textContent = good ? 'Uptime ' + pct + ' with ' + served + ' requests answered. The colonies never noticed a thing.'
+    : 'Uptime ' + pct + '. The target was 95%. The colonies noticed the gaps. Try again, or keep playing.';
+  $('end').classList.add('show'); $('keep').focus();
+  if (good) { tone(660, .2, .05); tone(990, .4, .04); } else alarm();
 }
 function updateVis() {
   visible.fill(0);
   const see = (cx, cy, r) => { for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(MH - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(MW - 1, Math.ceil(cx + r)); x++) if ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2 <= r * r) { visible[idx(x, y)] = 1; explored[idx(x, y)] = 1; } };
   see(w.x / T, w.y / T, 6.5);
-  for (const b of buildings) see(b.x + b.w / 2, b.y + b.h / 2, b.done ? (b.type === 'refinery' ? 6 : DEF[b.type].sight) : 2.5);
-  if (!found) for (let j = 0; j < crater.h; j++) for (let i = 0; i < crater.w; i++) if (visible[idx(crater.x + i, crater.y + j)]) found = true;
-  if (found && !$('o2').classList.contains('done')) {
-    $('o2').classList.add('done'); shake = reduce ? 0 : 1; rumble(1);
-    msg('Marr: That crater... the readings peak right underneath it.', 'm');
-    msg('Marr: Whatever it is, it is very large. And it is still digging.', 'm');
-  }
+  for (const b of buildings) see(b.x + b.w / 2, b.y + b.h / 2, b.done ? DEF[b.type].sight : 2.5);
   const d = fogImg.data;
   for (let i = 0; i < MW * MH; i++) d[i * 4 + 3] = !explored[i] ? 255 : visible[i] ? 0 : 150;
   fctx.putImageData(fogImg, 0, 0);
@@ -516,60 +663,78 @@ function centerOn(x, y) { cam.x = x - cv.width / 2; cam.y = y - cv.height / 2; c
 
 /* ---------- rendering ---------- */
 function ghostTile() { const d = DEF[placing]; return [Math.floor((mouse.x + cam.x) / T - d.w / 2 + .5), Math.floor((mouse.y + cam.y) / T - d.h / 2 + .5)]; }
+function ring(cx, cy, r, col) { ctx.fillStyle = col; const st = 1.6 / r; for (let a = 0; a < 6.283; a += st) ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1); }
+function line(x0, y0, x1, y1, col, gap) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; ctx.fillStyle = col;
+  for (let i = 0; i <= n; i++) { if (gap && i % gap) continue; ctx.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); }
+}
 function draw() {
   const vw = cv.width, vh = cv.height;
   const sx = Math.round(cam.x + (shake ? (Math.random() - .5) * 4 * shake : 0)), sy = Math.round(cam.y + (shake ? (Math.random() - .5) * 4 * shake : 0));
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, vw, vh);
   ctx.drawImage(groundCv, -sx, -sy);
-  // power ring while placing a generator
-  if (mode === 'place' && placing === 'generator' && !refinery.powered) {
-    const cx = (refinery.x + refinery.w / 2) * T - sx, cy = (refinery.y + refinery.h / 2) * T - sy;
-    ctx.fillStyle = 'rgba(110,210,255,.8)';
-    for (let a = 0; a < 6.283; a += .045) ctx.fillRect(Math.round(cx + Math.cos(a) * PR * T), Math.round(cy + Math.sin(a) * PR * T), 1, 1);
+  // cables
+  for (const [a, b] of links()) {
+    const [ax, ay] = ctr(a), [bx, by] = ctr(b);
+    line(ax - sx, ay - sy + 1, bx - sx, by - sy + 1, 'rgba(0,0,0,.45)');
+    line(ax - sx, ay - sy, bx - sx, by - sy, '#2f7f9f');
+  }
+  // range rings: the selected building's, and while placing
+  const rangeOf = b => { const [cx, cy] = ctr(b); ring(cx - sx, cy - sy, DEF[b.type].range * T, 'rgba(110,210,255,.7)'); };
+  if (sel && sel !== w && sel.done && DEF[sel.type].range) rangeOf(sel);
+  if (mode === 'place') {
+    if (placing === 'vm') live('router').forEach(rangeOf);
+    if (DEF[placing].range && mouse.in) { const d = DEF[placing], [gx, gy] = ghostTile(); ring((gx + d.w / 2) * T - sx, (gy + d.h / 2) * T - sy, d.range * T, 'rgba(110,210,255,.7)'); }
   }
   // sorted drawables
   const list = [];
-  for (const o of ores) if (explored[idx(o.x, o.y)]) list.push({y: o.y * T + 16, f: () => ctx.drawImage(o.spr[o.amt > 133 ? 2 : o.amt > 66 ? 1 : 0], o.x * T - sx, o.y * T - sy)});
   for (const b of buildings) list.push({y: (b.y + b.h) * T, f: () => drawB(b, sx, sy)});
   list.push({y: w.y + 6, f: () => drawRig(sx, sy)});
   list.sort((a, b) => a.y - b.y);
-  // selection marker under things
   if (sel === w) { ctx.fillStyle = '#6be36b'; for (let a = 0; a < 6.283; a += .3) ctx.fillRect(Math.round(w.x - sx + Math.cos(a) * 8), Math.round(w.y - sy + 5 + Math.sin(a) * 3), 1, 1); }
-  // right-click targets blink for a moment
   const blink = flashes.filter(f => Math.floor(f.t * 10) % 2 === 0).map(f => f.o);
-  const oreRing = o => { ctx.fillStyle = '#e8c547'; for (let a = 0; a < 6.283; a += .26) ctx.fillRect(Math.round(o.x * T - sx + 8 + Math.cos(a) * 9), Math.round(o.y * T - sy + 12 + Math.sin(a) * 4), 1, 1); };
   const bBox = b => {
     const x = b.x * T - sx, y = b.y * T - sy, W = b.w * T, H = b.h * T; ctx.fillStyle = '#6be36b';
     for (const [a, c, d, e] of [[x, y, 5, 1], [x, y, 1, 5], [x + W - 5, y, 5, 1], [x + W - 1, y, 1, 5], [x, y + H - 1, 5, 1], [x, y + H - 5, 1, 5], [x + W - 5, y + H - 1, 5, 1], [x + W - 1, y + H - 5, 1, 5]]) ctx.fillRect(a, c, d, e);
   };
-  for (const o of ores) if (o === sel || blink.includes(o)) oreRing(o);
   for (const d of list) d.f();
   for (const b of buildings) if (b === sel || blink.includes(b)) bBox(b);
-  // particles
+  // packets
+  for (const r of live('router')) {
+    const top = (r.y + r.h) * T - SPR.router.height - sy - 4, x0 = r.x * T - sx + 2;
+    r.queue.forEach((p, i) => { if (i < 21) { p.x = r.x * T + 2 + (i % 7) * 4 + 1; p.y = top + sy - Math.floor(i / 7) * 4; } });
+    if (r.queue.length > 21) { ctx.fillStyle = '#ffc35a'; ctx.font = '8px monospace'; ctx.fillText('+' + (r.queue.length - 21), x0 + 28, top - 6); }
+  }
+  for (const p of packets) {
+    if (p.dead || p.hidden) continue;
+    const [c, o] = PCOL[p.kind], x = Math.round(p.x - sx) - 1, y = Math.round(p.y - sy) - 1;
+    ctx.fillStyle = o; ctx.fillRect(x - 1, y - 1, 5, 5);
+    ctx.fillStyle = p.kind === 'hack' && Math.floor(timeT * 8) % 2 ? '#ff6ad5' : c; ctx.fillRect(x, y, 3, 3);
+  }
   for (const p of parts) {
-    if (p.txt) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.font = '8px monospace'; ctx.fillText(p.txt, Math.round(p.x - sx - 6), Math.round(p.y - sy)); ctx.globalAlpha = 1; continue; }
+    if (p.txt) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.font = '8px monospace'; ctx.fillText(p.txt, Math.round(p.x - sx - 4), Math.round(p.y - sy)); ctx.globalAlpha = 1; continue; }
     ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x - sx), Math.round(p.y - sy), Math.ceil(p.s), Math.ceil(p.s)); ctx.globalAlpha = 1;
   }
   for (const m of marks) { const r = Math.round(m.t * 8) + 1; ctx.fillStyle = '#6be36b'; ctx.fillRect(m.x - sx - r, m.y - sy, r * 2 + 1, 1); ctx.fillRect(m.x - sx, m.y - sy - r, 1, r * 2 + 1); }
-  // fog (soft edges)
   ctx.imageSmoothingEnabled = true; ctx.drawImage(fogC, -sx, -sy, WW, WH); ctx.imageSmoothingEnabled = false;
-  // selection box
   if (down && down.box) {
     const [x0, y0, x1, y1] = boxRect(down), X = Math.round(x0 - sx), Y = Math.round(y0 - sy), W = Math.max(1, Math.round(x1 - x0)), H = Math.max(1, Math.round(y1 - y0));
     ctx.fillStyle = '#6be36b'; ctx.fillRect(X, Y, W, 1); ctx.fillRect(X, Y + H - 1, W, 1); ctx.fillRect(X, Y, 1, H); ctx.fillRect(X + W - 1, Y, 1, H);
   }
-  // placement ghost
+  // placement ghost: green fits, blue fits and connects, red does not fit
   if (mode === 'place' && mouse.in) {
-    const d = DEF[placing], [gx, gy] = ghostTile(), ok = canPlace(placing, gx, gy) && oreN >= d.cost;
-    const pw = placing === 'generator' && !refinery.powered && powers(gx, gy, d.w, d.h);
-    ctx.globalAlpha = .55; const sp = SPR[placing][1]; ctx.drawImage(sp, gx * T - sx, (gy + d.h) * T - sp.height - sy); ctx.globalAlpha = 1;
-    ctx.fillStyle = ok ? 'rgba(110,230,110,.35)' : 'rgba(230,70,50,.4)';
-    for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const X = gx + i, Y = gy + j, good = inb(X, Y) && !blocked[idx(X, Y)] && explored[idx(X, Y)]; ctx.fillStyle = !(ok || good && oreN >= d.cost) ? 'rgba(230,70,50,.4)' : pw ? 'rgba(110,200,255,.45)' : 'rgba(110,230,110,.35)'; ctx.fillRect(X * T - sx + 1, Y * T - sy + 1, T - 2, T - 2); }
+    const d = DEF[placing], [gx, gy] = ghostTile(), ok = canPlace(placing, gx, gy) && credits >= d.cost, con = connects(placing, gx, gy);
+    ctx.globalAlpha = .55; const sp = SPR[placing]; ctx.drawImage(sp, gx * T - sx, (gy + d.h) * T - sp.height - sy); ctx.globalAlpha = 1;
+    for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
+      const X = gx + i, Y = gy + j, good = inb(X, Y) && !blocked[idx(X, Y)] && explored[idx(X, Y)] && credits >= d.cost;
+      ctx.fillStyle = !good ? 'rgba(230,70,50,.4)' : con ? 'rgba(110,200,255,.45)' : 'rgba(110,230,110,.35)';
+      ctx.fillRect(X * T - sx + 1, Y * T - sy + 1, T - 2, T - 2);
+    }
   }
 }
+const POD = {idle: '#3f9f3a', busy: '#e8c547', crashed: '#ff3b2f', boot: '#5ac8f0'};
 function drawB(b, sx, sy) {
-  const sp = SPR[b.type][b.type === 'refinery' ? (b.powered ? 1 : 0) : (b.done ? 1 : 0)];
-  const x = b.x * T - sx, bottom = (b.y + b.h) * T - sy, y = bottom - sp.height;
+  const sp = SPR[b.type], x = b.x * T - sx, bottom = (b.y + b.h) * T - sy, y = bottom - sp.height;
   if (!b.done) {
     ctx.strokeStyle = '#8a8172'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, bottom - b.h * T + .5, b.w * T - 1, b.h * T - 1);
     const hh = Math.max(1, Math.round(sp.height * b.progress));
@@ -579,16 +744,40 @@ function drawB(b, sx, sy) {
     return;
   }
   ctx.drawImage(sp, x, y);
-  if (b.type === 'refinery' && !b.powered && Math.floor(timeT * 2) % 2) { ctx.fillStyle = '#ff3b2f'; ctx.fillRect(x + 29, y + 16, 3, 2); }
-  if (b.type === 'generator') { ctx.fillStyle = Math.sin(timeT * 5) > 0 ? '#e6fbff' : '#7fd6f5'; ctx.fillRect(x + 15, y + 19, 2, 2); }
-  if (b.type === 'mast') {
+  const blinkOn = Math.floor(timeT * 4) % 2;
+  if (b.type === 'uplink') { ctx.fillStyle = trafficOn ? (blinkOn ? '#9fe8ff' : '#3fa8d0') : (blinkOn ? '#ff3b2f' : '#5a1a14'); ctx.fillRect(x + 24, y + 3, 3, 2); }
+  if (b.type === 'router') for (let i = 0; i < 6; i++) { ctx.fillStyle = b.blink > 0 && (i + Math.floor(timeT * 20)) % 3 ? '#8fe36b' : '#2f5a1f'; ctx.fillRect(x + 6 + i * 4, y + 20, 2, 2); }
+  if (b.type === 'vm') {
+    for (let i = 0; i < 4; i++) {
+      const o = b.pods[i]; if (!o) continue;
+      let c = POD[o.s];
+      if ((o.s === 'crashed' || o.s === 'boot') && !blinkOn) c = '#1a1c20';
+      if (o.s === 'busy' && Math.random() < .2) c = '#fff2a0';
+      ctx.fillStyle = c; ctx.fillRect(x + 6, y + 9 + i * 7, 20, 2);
+    }
+    if (b.hacked) {
+      ctx.fillStyle = blinkOn ? 'rgba(211,107,255,.35)' : 'rgba(255,59,47,.25)'; ctx.fillRect(x + 3, y + 2, 26, 36);
+      ctx.fillStyle = '#f2e6ff'; ctx.fillRect(x + 12, y - 9, 8, 6); ctx.fillRect(x + 13, y - 3, 6, 2);
+      ctx.fillStyle = '#4a1d5c'; ctx.fillRect(x + 13, y - 7, 2, 2); ctx.fillRect(x + 17, y - 7, 2, 2);
+    }
+  }
+  if (b.type === 'control') {
+    const a = timeT * 2.2; ctx.fillStyle = '#9fe8ff'; ctx.fillRect(Math.round(x + 16 + Math.cos(a) * 11), Math.round(y + 11 + Math.sin(a) * 3), 2, 1);
+    ctx.fillStyle = autoscale ? '#8fe36b' : '#5ac8f0'; for (let i = 0; i < 3; i++) if ((Math.floor(timeT * 3) + i) % 3) ctx.fillRect(x + 10 + i * 5, y + 21, 3, 4);
+    ctx.fillStyle = blinkOn ? '#e6fbff' : '#5ac8f0'; ctx.fillRect(x + 15, y + 1, 2, 2);
+  }
+  if (b.type === 'db') for (let k = 0; k < 3; k++) { ctx.fillStyle = b.active > k ? (blinkOn ? '#ffc35a' : '#e8943a') : '#2a3038'; ctx.fillRect(x + 19, y + 12 + k * 8, 4, 2); }
+  if (b.type === 'cache' && b.blink > 0) { ctx.fillStyle = '#fff2b0'; ctx.fillRect(x + 5, y + 8, 6, 8); }
+  if (b.type === 'firewall') { const on = b.blink > 0 ? '#ffe08a' : Math.sin(timeT * 4) > 0 ? '#ff7a2a' : '#e05a1a'; ctx.fillStyle = on; ctx.fillRect(x + 6, y + 5, 4, 6); }
+  if (b.type === 'monitor') {
     const wd = Math.round(Math.abs(Math.sin(timeT * 1.6)) * 6) + 1;
     ctx.fillStyle = '#a9aba0'; ctx.fillRect(x + 8 - wd, y + 3, wd * 2, 2); ctx.fillStyle = '#6f7066'; ctx.fillRect(x + 8 - wd, y + 5, wd * 2, 1);
-    if (Math.floor(timeT * 1.5) % 2) { ctx.fillStyle = '#6be36b'; ctx.fillRect(x + 7, y + 1, 2, 2); }
+    if (blinkOn) { ctx.fillStyle = '#6be36b'; ctx.fillRect(x + 7, y + 1, 2, 2); }
+    ctx.fillStyle = '#3f9f3a'; for (let i = 0; i < 3; i++) ctx.fillRect(x + 6 + i * 2, y + 33 - ((Math.floor(timeT * 3) + i * 2) % 3), 1, 1 + ((Math.floor(timeT * 3) + i * 2) % 3));
   }
 }
 function drawRig(sx, sy) {
-  const sp = RIG[w.carry ? 1 : 0][w.f][w.work && w.f ? 1 : 0];
+  const sp = RIG[w.f][w.work && w.f ? 1 : 0];
   const x = Math.round(w.x - sx), y = Math.round(w.y - sy - 10);
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x - 6, y + 13, 12, 2);
   if (w.dir < 0) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(sp, -8, 0); ctx.restore(); } else ctx.drawImage(sp, x - 8, y);
@@ -599,7 +788,11 @@ function drawMini() {
     const tx = x >> 1, ty = y >> 1, i = idx(tx, ty), k = (y * 128 + x) * 4;
     let c;
     if (!explored[i]) c = [0, 0, 0];
-    else { const bl = blocked[i]; c = bl === 1 ? [92, 82, 70] : bl === 2 ? [217, 130, 43] : bl === 3 ? [107, 227, 107] : bl === 4 ? [30, 24, 18] : [70, 62, 52]; if (!visible[i]) c = c.map(v => v * .55); }
+    else {
+      const bl = blocked[i], b = bAt[i];
+      c = bl === 1 ? [92, 82, 70] : bl === 3 ? (b.type === 'uplink' ? [90, 200, 240] : b.hacked ? [211, 107, 255] : [107, 227, 107]) : [70, 62, 52];
+      if (!visible[i]) c = c.map(v => v * .55);
+    }
     d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
   }
   mctx.putImageData(img, 0, 0);
@@ -607,55 +800,76 @@ function drawMini() {
   mctx.strokeStyle = '#fff'; mctx.lineWidth = 1;
   mctx.strokeRect(Math.round(cam.x / T * 2) + .5, Math.round(cam.y / T * 2) + .5, Math.round(cv.width / T * 2) - 1, Math.round(cv.height / T * 2) - 1);
 }
+const pl = (n, s) => n + ' ' + s + (n === 1 ? '' : 's');
 function drawInfo() {
   pctx.fillStyle = '#0c1418'; pctx.fillRect(0, 0, 32, 32);
-  const name = $('iname'), st = $('istat'), bar = $('ibar');
-  if (sel && ores.includes(sel)) {
-    pctx.save(); pctx.scale(2, 2); pctx.drawImage(sel.spr[sel.amt > 133 ? 2 : sel.amt > 66 ? 1 : 0], 0, 0); pctx.restore();
-    name.textContent = 'Ore deposit'; st.textContent = sel.amt + ' ore left'; bar.style.display = 'block'; $('ibari').style.width = Math.round(sel.amt / sel.max * 100) + '%'; return;
+  const name = $('iname'), st = $('istat'), bar = $('ibar'), bi = $('ibari');
+  const setBar = v => { if (v == null) bar.style.display = 'none'; else { bar.style.display = 'block'; bi.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%'; } };
+  if (!sel || (sel !== w && !buildings.includes(sel))) {
+    if (sel) { sel = null; renderCmd(); }
+    name.textContent = 'Nothing selected';
+    st.textContent = served + ' answered, ' + failed + ' failed. Green packets are page requests, blue are data requests, purple are hackers.';
+    setBar(null); return;
   }
-  if (!sel || (sel !== w && !buildings.includes(sel))) { if (sel) { sel = null; renderCmd(); } name.textContent = 'Nothing selected'; st.textContent = 'Ore: ' + oreN; bar.style.display = 'none'; return; }
   if (sel === w) {
-    pctx.save(); pctx.scale(2, 2); pctx.drawImage(RIG[w.carry ? 1 : 0][w.f][w.work && w.f ? 1 : 0], 0, 0); pctx.restore();
+    pctx.save(); pctx.scale(2, 2); pctx.drawImage(RIG[w.f][w.work && w.f ? 1 : 0], 0, 0); pctx.restore();
     name.textContent = 'Rigger';
-    const t = w.task;
-    st.textContent = !t ? (w.carry ? 'Carrying ' + w.carry + ' ore' : 'Idle') : t.type === 'move' ? 'Moving'
-      : t.type === 'gather' ? (t.phase === 'mining' ? 'Mining ore' : t.phase === 'toDrop' ? 'Carrying ' + w.carry + ' ore' : 'Heading to ore')
-      : (t.phase === 'building' ? 'Building ' + DEF[t.b.type].name : 'Heading to build ' + DEF[t.b.type].name);
-    if (t && t.type === 'gather' && t.phase === 'mining') { bar.style.display = 'block'; $('ibari').style.width = Math.round((1 - w.timer / 2) * 100) + '%'; }
-    else if (t && t.type === 'build') { bar.style.display = 'block'; $('ibari').style.width = Math.round(t.b.progress * 100) + '%'; }
-    else bar.style.display = 'none';
-  } else {
-    const b = sel, sp = SPR[b.type][b.type === 'refinery' ? (b.powered ? 1 : 0) : (b.done ? 1 : 0)], sc = Math.min(32 / sp.width, 32 / sp.height);
-    pctx.drawImage(sp, (32 - sp.width * sc) / 2, (32 - sp.height * sc) / 2, sp.width * sc, sp.height * sc);
-    name.textContent = DEF[b.type].name;
-    st.textContent = !b.done ? 'Under construction, ' + Math.round(b.progress * 100) + '%' : b.type === 'refinery' ? (b.powered ? 'Powered. Ore drop-off.' : 'No power. Ore drop-off.') : b.type === 'generator' ? 'Online' : b.type === 'mast' ? 'Scanning' : 'Ore drop-off';
-    bar.style.display = b.done ? 'none' : 'block'; $('ibari').style.width = Math.round(b.progress * 100) + '%';
+    const t = w.task, n = t && t.b ? DEF[t.b.type].name : '';
+    st.textContent = !t ? 'Idle' : t.type === 'move' ? 'Moving'
+      : t.type === 'build' ? (t.phase === 'work' ? 'Building ' + n : 'Heading to build ' + n)
+      : (t.phase === 'work' ? 'Repairing the VM' : 'Heading to the VM');
+    setBar(t && t.type === 'build' ? t.b.progress : t && t.type === 'repair' && t.phase === 'work' ? 1 - w.timer / 3 : null);
+    return;
   }
+  const b = sel, sp = SPR[b.type], sc = Math.min(32 / sp.width, 32 / sp.height);
+  pctx.drawImage(sp, (32 - sp.width * sc) / 2, (32 - sp.height * sc) / 2, sp.width * sc, sp.height * sc);
+  name.textContent = DEF[b.type].name;
+  if (!b.done) { st.textContent = 'Under construction, ' + Math.round(b.progress * 100) + '%. ' + DEF[b.type].about; setBar(b.progress); return; }
+  let s = '', v = null;
+  if (b.type === 'uplink') s = trafficOn ? 'Receiving about ' + ((0.5 + (timeT - tStart) * .006) * mult).toFixed(1) + ' requests a second from the colonies.' : 'Waiting for the relay to come online.';
+  else if (b.type === 'router') { const n = routerVMs(b).length; s = pl(b.queue.length, 'request') + ' waiting. ' + (n ? pl(n, 'VM') + ' in range.' : 'No VMs in range: build one inside the blue ring.') + (routerFW(b) ? ' Protected by a firewall.' : ''); v = b.queue.length / 12; }
+  else if (b.type === 'vm') {
+    if (b.hacked) s = 'Hacked! Right-click it with the Rigger to patch it.';
+    else {
+      const c = k => b.pods.filter(o => o.s === k).length, cr = c('crashed');
+      s = 'Pods: ' + c('busy') + ' busy, ' + c('idle') + ' idle' + (cr ? ', ' + cr + ' crashed' : '') + (c('boot') ? ', ' + c('boot') + ' starting' : '') + '. ' + (4 - b.pods.length) + ' free slots.';
+      if (!vmRouters(b).length) s += ' Not connected: no Router in range.';
+      else if (dataOn && !vmDB(b)) s += ' No Database in range.';
+      if (cr && !hasControl()) s += ' Right-click with the Rigger to restart.';
+      v = b.pods.length ? c('busy') / b.pods.length : 0;
+    }
+  }
+  else if (b.type === 'control') s = 'Restarts crashed pods. Autoscale is ' + (autoscale ? 'on: it adds pods when routers get busy (25 credits each).' : 'off.');
+  else if (b.type === 'db') { s = b.active + ' of 3 queries running, ' + b.q.length + ' waiting.'; v = b.active / 3; if (!live('vm').some(x => near(b, x, DEF.db.range))) s += ' No VMs in range.'; }
+  else if (b.type === 'cache') s = DEF.cache.about + (live('vm').some(x => near(b, x, DEF.cache.range)) ? '' : ' No VMs in range.');
+  else if (b.type === 'firewall') s = 'Stopped ' + pl(b.stopped, 'hacker') + '. ' + (live('router').some(r => near(b, r, DEF.firewall.range)) ? 'Guarding a router.' : 'No Router in range.');
+  else s = DEF[b.type].about;
+  st.textContent = s; setBar(v);
 }
 
 /* ---------- command card ---------- */
 let cmds = [];
 function renderCmd() {
-  $('oren').textContent = oreN;
+  $('crn').textContent = Math.floor(credits);
   if (mode) cmds = [{label: 'Cancel', key: 'Escape', k: 'Esc', act: () => { mode = null; placing = null; renderCmd(); }}];
-  else if (sel === w && menu === 'build') cmds = ['generator', 'mast', 'depot'].map(t => ({label: DEF[t].name, key: DEF[t].key, cost: DEF[t].cost, act: () => { if (oreN < DEF[t].cost) { msg('Not enough ore.'); tone(160, .15, .04); return; } mode = 'place'; placing = t; renderCmd(); }}))
+  else if (sel === w && menu === 'build') cmds = BUILD.map(t => ({label: DEF[t].name, key: DEF[t].key, cost: DEF[t].cost, act: () => { if (credits < DEF[t].cost) { msg('Not enough credits.'); tone(160, .15, .04); return; } mode = 'place'; placing = t; renderCmd(); }}))
     .concat([{label: 'Back', key: 'Escape', k: 'Esc', act: () => { menu = 'main'; renderCmd(); }}]);
   else if (sel === w) cmds = [
     {label: 'Move', key: 'M', act: () => { mode = 'move'; renderCmd(); }},
     {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }},
-    {label: 'Gather', key: 'G', act: () => { mode = 'gather'; renderCmd(); }},
     {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }}];
   else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel)}];
+  else if (sel && sel.type === 'vm') cmds = [{label: 'Add pod', key: 'P', cost: 25, act: () => deployPod(sel)}];
+  else if (sel && sel.type === 'control') cmds = [{label: autoscale ? 'Autoscale on' : 'Autoscale off', key: 'A', act: () => { autoscale = !autoscale; msg('Autoscale ' + (autoscale ? 'on.' : 'off.')); renderCmd(); }}];
   else cmds = [];
-  const hint = $('help');
-  hint.textContent = mode === 'place' ? 'Click to place the ' + DEF[placing].name + '. Right-click or Esc to cancel.' + (placing === 'generator' && !refinery.powered ? ' Blue means it will power the refinery.' : '')
-    : mode === 'move' ? 'Click where the Rigger should go.' : mode === 'gather' ? 'Click an ore deposit.'
-    : 'Left-click or drag a box to select. Right-click to give orders: ground to move, ore to mine, an unfinished building to resume it. Arrow keys or the minimap move the view.';
+  const hint = $('help'), d = placing && DEF[placing];
+  hint.textContent = mode === 'place' ? 'Click to place the ' + d.name + '. ' + d.about + (connects(placing, 0, 0) !== null ? ' Blue means it will connect.' : '') + ' Right-click or Esc to cancel.'
+    : mode === 'move' ? 'Click where the Rigger should go.'
+    : 'Left-click or drag a box to select. Right-click to give orders: ground to move, an unfinished building to build it, a broken VM to repair it. Arrow keys or the minimap move the view.';
   $('cmd').innerHTML = cmds.map((c, i) => {
-    const lbl = c.k ? c.label + ' (' + c.k + ')' : c.label.replace(c.key, '<u>' + c.key + '</u>');
-    const cost = c.cost ? '<small class="' + (oreN < c.cost ? 'no' : '') + '">' + c.cost + ' ore</small>' : '';
-    return '<button type="button" data-i="' + i + '">' + (c.label.includes(c.key) || c.k ? lbl : c.label + ' (' + c.key + ')') + cost + '</button>';
+    const lbl = c.k ? c.label + ' (' + c.k + ')' : c.label.includes(c.key) ? c.label.replace(c.key, '<u>' + c.key + '</u>') : c.label + ' (' + c.key + ')';
+    const cost = c.cost ? '<small class="' + (credits < c.cost ? 'no' : '') + '">' + c.cost + ' cr</small>' : '';
+    return '<button type="button" data-i="' + i + '">' + lbl + cost + '</button>';
   }).join('');
 }
 $('cmd').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const c = cmds[+b.dataset.i]; if (c) { c.act(); tone(500, .04, .03); } } });
@@ -676,43 +890,36 @@ cv.addEventListener('pointerdown', e => {
   down = {btn: e.button, cx: e.clientX, cy: e.clientY, camx: cam.x, camy: cam.y, wx: mouse.x + cam.x, wy: mouse.y + cam.y, touch: e.pointerType !== 'mouse', pan: false, box: false};
   cv.setPointerCapture(e.pointerId);
 });
-cv.addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; if (d.box) boxSelect(d); else if (!d.pan) click(d.btn, d.touch); });
+cv.addEventListener('pointerup', () => { if (!down) return; const d = down; down = null; if (d.box) boxSelect(d); else if (!d.pan) click(d.btn, d.touch); });
 cv.addEventListener('pointercancel', () => { down = null; });
-// drag a rectangle to select: the Rigger wins over buildings, an empty box clears the selection
 function boxRect(d) { const ex = mouse.x + cam.x, ey = mouse.y + cam.y; return [Math.min(d.wx, ex), Math.min(d.wy, ey), Math.max(d.wx, ex), Math.max(d.wy, ey)]; }
 function boxSelect(d) {
   const [x0, y0, x1, y1] = boxRect(d);
-  if (w.x + 6 > x0 && w.x - 6 < x1 && w.y + 5 > y0 && w.y - 10 < y1) { sel = w; menu = 'main'; tone(700, .05, .03); }
-  else { const b = buildings.find(b => explored[idx(b.x, b.y)] && b.x * T < x1 && (b.x + b.w) * T > x0 && b.y * T < y1 && (b.y + b.h) * T > y0); sel = b || ores.find(o => explored[idx(o.x, o.y)] && o.x * T + 2 < x1 && o.x * T + 14 > x0 && o.y * T + 4 < y1 && o.y * T + 15 > y0) || null; menu = 'main'; }
-  renderCmd();
+  if (w.x + 6 > x0 && w.x - 6 < x1 && w.y + 5 > y0 && w.y - 10 < y1) { sel = w; tone(700, .05, .03); }
+  else sel = buildings.find(b => explored[idx(b.x, b.y)] && b.x * T < x1 && (b.x + b.w) * T > x0 && b.y * T < y1 && (b.y + b.h) * T > y0) || null;
+  menu = 'main'; renderCmd();
 }
 function click(btn, touch) {
   const wx = mouse.x + cam.x, wy = mouse.y + cam.y, tx = Math.floor(wx / T), ty = Math.floor(wy / T);
   if (mode === 'place') { if (btn === 2) { mode = null; placing = null; } else { const [gx, gy] = ghostTile(); if (place(placing, gx, gy)) { mode = null; placing = null; menu = 'main'; } } renderCmd(); return; }
   if (mode === 'move') { if (btn !== 2) orderMove(tx, ty); mode = null; renderCmd(); return; }
-  if (mode === 'gather') { const o = oreAt.get(idx(tx, ty)); if (btn !== 2) { if (o && explored[idx(tx, ty)]) orderGather(o); else msg('Pick an ore deposit.'); } mode = null; renderCmd(); return; }
   if (btn === 2) { if (sel === w) smart(tx, ty); return; }
   const hitW = Math.abs(wx - w.x) < 9 && wy > w.y - 12 && wy < w.y + 6;
   if (hitW) { sel = w; menu = 'main'; tone(700, .05, .03); renderCmd(); return; }
   const b = inb(tx, ty) && bAt[idx(tx, ty)];
-  if (b && !(touch && sel === w && !b.done)) { sel = b; renderCmd(); return; }
-  if (b) { sel = b; renderCmd(); return; }
-  const o = oreAt.get(idx(tx, ty));
-  if (o && explored[idx(tx, ty)] && !(touch && sel === w)) { sel = o; renderCmd(); return; }
-  // left-click only selects; on touch screens (no right button) a tap still gives orders
-  if (touch && sel === w) smart(tx, ty);
-  else if (sel) { sel = null; renderCmd(); }
+  // on touch screens (no right button) a tap with the Rigger selected gives the order instead
+  if (touch && sel === w && (!b || !b.done || needsRepair(b))) { smart(tx, ty); return; }
+  if (b) { sel = b; menu = 'main'; renderCmd(); return; }
+  if (sel) { sel = null; renderCmd(); }
 }
-// minimap
 let mmDown = false;
 function mmAt(e) { const [x, y] = toInternal(e, mm); return [x / 2, y / 2]; }
 mm.addEventListener('contextmenu', e => e.preventDefault());
 mm.addEventListener('pointerdown', e => { e.preventDefault(); const [tx, ty] = mmAt(e); if (e.button === 2) { if (sel === w) smart(Math.floor(tx), Math.floor(ty)); return; } mmDown = true; mm.setPointerCapture(e.pointerId); centerOn(tx * T, ty * T); });
 mm.addEventListener('pointermove', e => { if (mmDown) { const [tx, ty] = mmAt(e); centerOn(tx * T, ty * T); } });
 mm.addEventListener('pointerup', () => { mmDown = false; });
-// keyboard
 addEventListener('keydown', e => {
-  if ($('win').classList.contains('show')) return;
+  if ($('end').classList.contains('show')) return;
   if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); return; }
   if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
   if (e.key === 'Escape') {
@@ -725,7 +932,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.key));
 addEventListener('blur', () => keys.clear());
-$('keep').addEventListener('click', () => $('win').classList.remove('show'));
+$('keep').addEventListener('click', () => $('end').classList.remove('show'));
+$('again').addEventListener('click', () => location.reload());
 
 /* ---------- boot ---------- */
 const view = $('view');
@@ -735,18 +943,28 @@ function fit() {
   ctx.imageSmoothingEnabled = false; clampCam();
 }
 const ro = new ResizeObserver(fit); ro.observe(view);
-fit(); updateVis(); centerOn(w.x + 40, w.y - 20); renderCmd();
+fit(); updateVis(); centerOn(w.x + 30, w.y - 20); renderCmd();
 let last = performance.now(), mmT = 0;
+function hud() {
+  $('crn').textContent = Math.floor(credits);
+  const counted = served + failed, up = counted ? served / counted : 1, el = $('upn');
+  el.textContent = counted ? (up * 100).toFixed(1) + '%' : '--';
+  el.className = !counted || up >= .95 ? 'ok' : up >= .85 ? 'mid' : 'bad';
+  const left = Math.max(0, Math.ceil(SHIFT - timeT));
+  $('clk').textContent = left ? 'Shift ' + String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0') : 'Overtime';
+  for (const b of $('cmd').querySelectorAll('small')) { const c = cmds[+b.parentNode.dataset.i]; if (c) b.className = credits < c.cost ? 'no' : ''; }
+}
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  step(dt); draw();
+  if (!$('end').classList.contains('show')) step(dt);
+  draw();
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMini(); }
-  infoT -= dt; if (infoT <= 0) { infoT = .1; drawInfo(); $('oren').textContent = oreN; }
+  infoT -= dt; if (infoT <= 0) { infoT = .1; drawInfo(); hud(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 requestAnimationFrame(() => { $('fade').style.opacity = 0; });
-setTimeout(() => { msg('Uplink established. The Halden-4 refinery has no power.'); msg('Okafor: Your Rigger is on the ground, Marshal. Mine some ore and get a generator up.', 'm'); }, 600);
+setTimeout(() => { msg('Uplink dish online. No router, no servers: the relay is dark.'); msg('Okafor: Build a Router near the dish, then a VM inside the router’s ring.', 'm'); }, 600);
 }
 </script>
 </body>
