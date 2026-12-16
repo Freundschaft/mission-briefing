@@ -76,6 +76,9 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
 #cancel{left:74%;top:87.5%;width:21%;height:6.5%}
 #snd{left:1.8%;top:1.8%;height:5.5%;padding:0 1.2cqw;font:500 max(15px,1.9cqw)/1 VT323,monospace;color:#b0aa9d;text-shadow:none}
 
+.out .slide{visibility:hidden}
+.bare .obj .scr>*{visibility:hidden}
+.fade{position:absolute;inset:0;background:#000;z-index:5;pointer-events:none}
 .crt{position:absolute;inset:0;pointer-events:none;z-index:4;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.1) 2px 3px),radial-gradient(ellipse at 50% 50%,transparent 60%,rgba(0,0,0,.55))}
 
 /* overlay */
@@ -113,7 +116,7 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
 </style>
 </head>
 <body>
-<main class="stage" id="stage">
+<main class="stage out bare" id="stage">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <radialGradient id="skinV" cx=".36" cy=".34" r=".75"><stop offset="0" stop-color="#d4a88c"/><stop offset=".5" stop-color="#a27358"/><stop offset="1" stop-color="#3e261b"/></radialGradient>
@@ -196,9 +199,9 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
   <div class="rig" id="rig-r"><svg class="arms" viewBox="0 0 640 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M600 150L626 178L648 164" stroke="#0c0b09" stroke-width="15"/><path d="M600 150L626 178L648 164" stroke="#4b4840" stroke-width="10"/><path d="M600 150L626 178L648 164" stroke="#8c8679" stroke-width="2.5" opacity=".75"/><path d="M542 212L556 252L610 270" stroke="#0c0b09" stroke-width="15"/><path d="M542 212L556 252L610 270" stroke="#4b4840" stroke-width="10"/><path d="M542 212L556 252L610 270" stroke="#8c8679" stroke-width="2.5" opacity=".75"/><path d="M578 258L560 226" stroke="#0c0b09" stroke-width="7"/><path d="M578 258L560 226" stroke="#a9a397" stroke-width="3"/><circle cx="626" cy="178" r="8" fill="#2c2a25" stroke="#0c0b09" stroke-width="3"/><circle cx="625" cy="177" r="3.0" fill="#9a9486"/><circle cx="556" cy="252" r="8" fill="#2c2a25" stroke="#0c0b09" stroke-width="3"/><circle cx="555" cy="251" r="3.0" fill="#9a9486"/><circle cx="610" cy="270" r="9" fill="#2c2a25" stroke="#0c0b09" stroke-width="3"/><circle cx="609" cy="269" r="3.4" fill="#9a9486"/><rect x="528" y="206" width="28" height="12" rx="2" fill="#3c3933" stroke="#0c0b09" stroke-width="3"/></g></svg><canvas class="roomc armc" id="armc-r" width="320" height="240" hidden></canvas>
   <div class="pan pf r" id="p-r"><div class="scr"><div class="face"></div><canvas class="noise" width="64" height="48"></canvas><div class="roll"></div><div class="scan"></div><div class="tag"></div></div></div></div>
 
-  <div class="pan say"><div class="scr" id="say" role="log" aria-live="polite" title="Click to skip ahead"></div></div>
+  <div class="pan say slide"><div class="scr" id="say" role="log" aria-live="polite" title="Click to skip ahead"></div></div>
 
-  <section class="pan obj"><div class="scr">
+  <section class="pan obj slide"><div class="scr">
     <h2>Objectives</h2>
     <ul>
       <li>Restore power to the Halden-4 refinery.</li>
@@ -207,12 +210,13 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
     </ul>
   </div></section>
 
-  <button class="btn" id="snd" type="button" aria-pressed="false">Sound off</button>
-  <button class="btn plate" id="replay" type="button">Replay</button>
-  <button class="btn" id="start" type="button">Start</button>
-  <button class="btn plate" id="cancel" type="button">Cancel</button>
+  <button class="btn slide" id="snd" type="button" aria-pressed="false">Sound off</button>
+  <button class="btn plate slide" id="replay" type="button">Replay</button>
+  <button class="btn slide" id="start" type="button">Start</button>
+  <button class="btn plate slide" id="cancel" type="button">Cancel</button>
 
   <div class="crt"></div>
+  <div class="fade" id="fade"></div>
 
   <div class="ov" id="ov">
     <div class="pan"><div class="scr">
@@ -563,6 +567,61 @@ setInterval(() => {
   }
 }, 110);
 
+/* screen transitions: black, frame fades in, empty panels slide in from their edges, then content pops in; reverse on exit */
+const stage = $('stage'), fadeEl = $('fade');
+const sliders = [
+  [document.querySelector('.pan.say'), 'translateY(-170%)'],
+  [document.querySelector('.pan.obj'), 'translateX(-115%)'],
+  [$('replay'), 'translateY(330%)'],
+  [$('start'), 'translateX(190%)'],
+  [$('cancel'), 'translateX(140%)'],
+  [$('snd'), 'translateY(-260%)']
+];
+let busy = false;
+async function fade(to) {
+  if (reduce) { fadeEl.style.opacity = to; return; }
+  const from = getComputedStyle(fadeEl).opacity;
+  const a = fadeEl.animate([{opacity: from}, {opacity: to}], {duration: 380, fill: 'forwards'});
+  await a.finished; fadeEl.style.opacity = to; a.cancel();
+}
+async function slide(inn) {
+  if (reduce) { stage.classList.toggle('out', !inn); return; }
+  whir();
+  const ans = sliders.map(([el, t], i) => el.animate(inn ? [{transform: t}, {transform: 'none'}] : [{transform: 'none'}, {transform: t}],
+    {duration: inn ? 340 : 250, delay: i * 55, easing: inn ? 'cubic-bezier(.2,.8,.3,1)' : 'cubic-bezier(.6,0,.9,.4)', fill: 'both'}));
+  stage.classList.remove('out');
+  await Promise.all(ans.map(a => a.finished));
+  if (!inn) stage.classList.add('out');
+  ans.forEach(a => a.cancel());
+}
+async function intro() {
+  busy = true;
+  stage.classList.add('out', 'bare');
+  await ready;
+  await fade(0);
+  await slide(true);
+  stage.classList.remove('bare');
+  busy = false;
+  play();
+}
+async function outro(next) {
+  if (busy) return;
+  busy = true;
+  run++; talk(null, false);
+  if (skip) skip();
+  stage.classList.add('bare');
+  say.innerHTML = '';
+  const id = run;
+  await Promise.all(Object.values(slots).filter(s => s.rig.classList.contains('in')).map(s => {
+    s.el.classList.remove('on');
+    return swing(s, id, false).catch(() => {});
+  }));
+  await slide(false);
+  await fade(1);
+  busy = false;
+  next();
+}
+
 /* buttons */
 const ov = $('ov');
 let ovT = null;
@@ -573,29 +632,29 @@ function overlay(h, p, bar) {
   ov.classList.add('show');
   $('back').focus();
 }
-$('replay').addEventListener('click', () => { beep(440, .08, .05); play(); });
+$('replay').addEventListener('click', () => { if (busy) return; beep(440, .08, .05); play(); });
 $('start').addEventListener('click', () => {
   beep(660, .1, .05);
-  run++; talk(null, false);
+  outro(() => {
   overlay('Deploying', 'Dropship en route to Halden-4…', true);
   const bi = $('bari'); let k = 0; bi.style.width = '0';
   ovT = setInterval(() => {
     k = Math.min(100, k + 4); bi.style.width = k + '%';
     if (k === 100) { clearInterval(ovT); $('ovh').textContent = 'Mission start'; $('ovp').textContent = 'This is where the mission would begin.'; }
   }, 60);
+  });
 });
 $('cancel').addEventListener('click', () => {
   beep(330, .1, .05);
-  run++; talk(null, false);
-  overlay('Briefing cancelled', 'Transmission closed.', false);
+  outro(() => overlay('Briefing cancelled', 'Transmission closed.', false));
 });
-$('back').addEventListener('click', () => { clearInterval(ovT); ov.classList.remove('show'); play(); });
+$('back').addEventListener('click', () => { clearInterval(ovT); ov.classList.remove('show'); intro(); });
 addEventListener('keydown', e => {
   if (ov.classList.contains('show')) return;
   if (e.key === ' ' && e.target === document.body) { e.preventDefault(); fast = true; if (skip) skip(); }
 });
 
-play();
+intro();
 }
 </script>
 </body>
