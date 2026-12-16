@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halden-4 outpost</title>
+<meta name="claude:search" content="A small pixel-art real-time strategy game in the browser where you command a single engineering mech on a dusty mining world. Mine ore, build generators, sensor masts and depots, restore power to a refinery and track down the source of rhythmic tremors under the fog of war. Retro late-90s RTS look with minimap, command card and objectives.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--red:#b8261b;--grn:#a6d86c;--txt:#c6d6e4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
+#app{display:flex;flex-direction:column;height:100%}
+#view{position:relative;flex:1;overflow:hidden;background:#000}
+#cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+.plate{background:linear-gradient(#2b1a16,#140c0a);border:2px solid var(--red);border-radius:6px;box-shadow:0 0 8px rgba(255,45,30,.45),inset 0 0 10px rgba(0,0,0,.8)}
+#obj{position:absolute;left:10px;top:10px;padding:8px 12px;max-width:min(380px,58%);background:rgba(18,10,9,.8)}
+#obj h2{margin:0 0 4px;font:500 18px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8}
+#obj ul{margin:0;padding:0;list-style:none;color:#b8b2a6;font-size:18px}
+#obj li::before{content:"- "}
+#obj li.done{color:var(--grn)}
+#obj li.done::before{content:"\2713  "}
+#top{position:absolute;right:10px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#ore{padding:8px 12px;color:#ffc35a;font-size:21px;background:rgba(18,10,9,.8)}
+#ore i{display:inline-block;width:11px;height:11px;background:#d9822b;box-shadow:inset -2px -2px #8a3f14,inset 2px 2px #ffc35a;margin-right:7px}
+.btn{font:600 16px/1 "Pixelify Sans",sans-serif;color:var(--grn);text-shadow:0 0 6px rgba(140,230,80,.5);cursor:pointer;min-height:44px;padding:0 14px;text-decoration:none;display:inline-grid;place-items:center}
+.btn:hover{color:#d6ff9f}
+.btn:focus-visible,#cmd button:focus-visible,#mm:focus-visible{outline:3px solid #d6ff9f;outline-offset:2px}
+#log{position:absolute;left:10px;bottom:10px;right:10px;pointer-events:none;display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+#log p{margin:0;padding:2px 8px;background:rgba(0,0,0,.6);font-size:20px;color:#d8e6f0;transition:opacity 1s}
+#log p.m{color:#f0a48c}
+#log p.g{color:var(--grn)}
+#console{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:10px;background:linear-gradient(#3a3832,#1d1c19);border-top:3px solid #0d0c0a;box-shadow:inset 0 1px rgba(255,255,255,.15)}
+.scr{border:2px solid var(--red);border-radius:6px;box-shadow:0 0 8px rgba(255,45,30,.5),inset 0 0 10px rgba(255,40,25,.25);background:rgba(14,9,8,.92);overflow:hidden}
+#mm{width:192px;height:144px;image-rendering:pixelated;display:block;cursor:pointer;touch-action:none}
+#info{display:flex;gap:12px;padding:10px;align-items:flex-start}
+#pt{width:96px;height:96px;flex:none;image-rendering:pixelated;background:#0c1418;border:1px solid #3a2a22}
+#iname{font:500 20px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;margin:2px 0 6px}
+#istat{margin:0;color:#b8c8d6;font-size:21px}
+#ibar{height:10px;border:1px solid #6b2a22;background:#120d0b;margin-top:8px;max-width:220px;display:none}
+#ibar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4f8f2c,#a6d86c)}
+#cmd{display:grid;grid-template-columns:repeat(3,78px);grid-auto-rows:62px;gap:6px;padding:8px;align-content:start}
+#cmd button{font:600 14px/1.05 "Pixelify Sans",sans-serif;color:var(--grn);background:linear-gradient(#2b1a16,#140c0a);border:2px solid #6b2a22;border-radius:4px;cursor:pointer;padding:2px;text-shadow:0 0 6px rgba(140,230,80,.45)}
+#cmd button:hover:not(:disabled){border-color:var(--red);color:#d6ff9f}
+#cmd button:disabled{color:#5d6b52;text-shadow:none;cursor:default}
+#cmd button u{text-decoration:underline}
+#cmd button small{display:block;font:16px VT323,monospace;color:#ffc35a;margin-top:3px;text-shadow:none}
+#cmd button small.no{color:#e0533f}
+#help{grid-column:1/-1;margin:0;color:#9a9385;font-size:17px}
+.ov{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.72);z-index:10}
+.ov.show{display:grid}
+.ov .plate{width:min(92vw,520px);padding:26px;text-align:center}
+.ov h3{margin:0 0 12px;font:600 26px/1.1 "Pixelify Sans",sans-serif;color:var(--grn);text-shadow:0 0 8px rgba(140,230,80,.5)}
+.ov p{margin:0 0 18px;font-size:21px}
+.ov .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#fade{position:fixed;inset:0;background:#000;z-index:20;pointer-events:none;transition:opacity .8s}
+@media (max-width:760px){
+  #console{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:8px}
+  #cmd{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:50px;padding:0}
+  #mm{width:120px;height:90px}
+  #pt{width:56px;height:56px}
+  #help{display:none}
+  #obj{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){#fade{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <canvas id="cv" aria-label="Game map. Click to select, click ground or right-click to move, click ore to mine."></canvas>
+    <div id="obj" class="plate">
+      <h2>Objectives</h2>
+      <ul>
+        <li id="o1">Restore power to the refinery: build a Generator next to it.</li>
+        <li id="o2">Find the source of the tremors.</li>
+      </ul>
+    </div>
+    <div id="top">
+      <div id="ore" class="plate" aria-live="polite"><i></i><span id="oren">50</span> ore</div>
+      <button class="btn plate" id="snd" type="button" aria-pressed="false">Sound off</button>
+      <a class="btn plate" href="index.html">Exit</a>
+    </div>
+    <div id="log" aria-live="polite"></div>
+  </div>
+  <div id="console">
+    <div class="scr"><canvas id="mm" width="128" height="96" tabindex="0" aria-label="Minimap. Click to move the view."></canvas></div>
+    <div class="scr" id="info">
+      <canvas id="pt" width="32" height="32"></canvas>
+      <div><p id="iname">Nothing selected</p><p id="istat"></p><div id="ibar"><i id="ibari"></i></div></div>
+    </div>
+    <div class="scr" id="cmd"></div>
+    <p id="help">Click the Rigger to select it. Click ore to mine, click the ground or right-click to move. Arrow keys or the minimap move the view.</p>
+  </div>
+</div>
+<div class="ov" id="win"><div class="plate">
+  <h3>Mission complete</h3>
+  <p>Halden-4 has power again. Whatever is digging under the crater is still down there.</p>
+  <div class="row"><button class="btn plate" id="keep" type="button">Keep building</button><a class="btn plate" href="index.html">Back to briefing</a></div>
+</div></div>
+<div id="fade"></div>
+
+<script>
+{
+const T = 16, MW = 64, MH = 48, WW = MW * T, WH = MH * T;
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), mm = $('mm'), mctx = mm.getContext('2d'), pt = $('pt'), pctx = pt.getContext('2d');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const idx = (x, y) => y * MW + x;
+const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
+function rngf(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rngf(4242);
+
+/* ---------- world ---------- */
+const blocked = new Uint8Array(MW * MH);          // 0 free, 1 rock, 2 ore, 3 building, 4 crater
+const explored = new Uint8Array(MW * MH), visible = new Uint8Array(MW * MH);
+const oreAt = new Map(), ores = [], bAt = new Array(MW * MH).fill(null), buildings = [];
+const DEF = {
+  refinery:  {name: 'Halden refinery', w: 4, h: 3},
+  generator: {name: 'Generator',   w: 2, h: 2, cost: 75,  time: 12, key: 'G', sight: 4},
+  mast:      {name: 'Sensor mast', w: 1, h: 1, cost: 50,  time: 8,  key: 'S', sight: 11},
+  depot:     {name: 'Ore depot',   w: 2, h: 2, cost: 100, time: 14, key: 'D', sight: 4}
+};
+function addB(type, x, y, done) {
+  const d = DEF[type], b = {type, x, y, w: d.w, h: d.h, done, progress: done ? 1 : 0};
+  buildings.push(b);
+  for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { blocked[idx(x + i, y + j)] = 3; bAt[idx(x + i, y + j)] = b; }
+  return b;
+}
+function removeB(b) {
+  for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { blocked[idx(b.x + i, b.y + j)] = 0; bAt[idx(b.x + i, b.y + j)] = null; }
+  buildings.splice(buildings.indexOf(b), 1);
+}
+const refinery = addB('refinery', 6, 30, true);
+refinery.powered = false;
+const crater = {x: 53, y: 6, w: 4, h: 4};
+const PR = 6;   // power range in tiles, measured from the refinery centre to the nearest part of a generator
+const powers = (x, y, ww, hh) => { const cx = refinery.x + refinery.w / 2, cy = refinery.y + refinery.h / 2, nx = Math.max(x, Math.min(cx, x + ww)), ny = Math.max(y, Math.min(cy, y + hh)); return Math.hypot(nx - cx, ny - cy) <= PR; };
+for (let j = 0; j < crater.h; j++) for (let i = 0; i < crater.w; i++) blocked[idx(crater.x + i, crater.y + j)] = 4;
+const START = {x: 12, y: 32};
+const keep = [[8, 31, 6], [55, 8, 5], [START.x, START.y, 3]];
+function field(cx, cy, n) {
+  let k = 0, tries = 0;
+  while (k < n && tries < 300) {
+    tries++;
+    const x = cx + Math.round((R() - .5) * 6), y = cy + Math.round((R() - .5) * 4);
+    if (!inb(x, y) || blocked[idx(x, y)]) continue;
+    const o = {x, y, amt: 200, max: 200};
+    ores.push(o); oreAt.set(idx(x, y), o); blocked[idx(x, y)] = 2; k++;
+  }
+  keep.push([cx, cy, 4]);
+}
+field(4, 23, 7); field(23, 38, 6); field(34, 17, 8); field(50, 30, 7); field(43, 6, 5);
+for (let c = 0; c < 64; c++) {
+  let x = Math.floor(R() * MW), y = Math.floor(R() * MH);
+  const n = 1 + Math.floor(R() * 6);
+  for (let k = 0; k < n; k++) {
+    if (inb(x, y) && !blocked[idx(x, y)] && !keep.some(([kx, ky, r]) => Math.hypot(x - kx, y - ky) < r + 1)) blocked[idx(x, y)] = 1;
+    x += Math.round((R() - .5) * 2.4); y += Math.round((R() - .5) * 2.4);
+  }
+}
+// make sure every ore field and the crater can be reached: clear rocks around anything cut off
+(function connect() {
+  const seen = new Uint8Array(MW * MH), q = [idx(START.x, START.y)]; seen[q[0]] = 1;
+  while (q.length) { const c = q.pop(), x = c % MW, y = (c - x) / MW;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const n = idx(nx, ny); if (!seen[n] && !blocked[n]) { seen[n] = 1; q.push(n); } } }
+  const reach = (x, y) => [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dy]) => inb(x + dx, y + dy) && seen[idx(x + dx, y + dy)]);
+  let fixed = false;
+  const fix = (cx, cy) => { for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (inb(cx + i, cy + j) && blocked[idx(cx + i, cy + j)] === 1) { blocked[idx(cx + i, cy + j)] = 0; fixed = true; } };
+  for (const o of ores) if (!reach(o.x, o.y)) fix(o.x, o.y);
+  let cr = false; for (let j = 0; j < crater.h; j++) for (let i = 0; i < crater.w; i++) if (reach(crater.x + i, crater.y + j)) cr = true;
+  if (!cr) fix(crater.x + 2, crater.y + 5);
+  if (fixed) connect();
+})();
+
+/* ---------- pixel art ---------- */
+function vnoise(cell) {
+  const gw = Math.ceil(WW / cell) + 2, gh = Math.ceil(WH / cell) + 2, v = new Float32Array(gw * gh).map(() => R());
+  return (x, y) => { const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+    const a = v[iy * gw + ix], b = v[iy * gw + ix + 1], c = v[(iy + 1) * gw + ix], d = v[(iy + 1) * gw + ix + 1];
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
+}
+function blob(c, cx, cy, rx, ry, pal) {
+  for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) {
+    const d = (dx / rx) ** 2 + (dy / ry) ** 2; if (d > 1) continue;
+    let s = (-dx / rx * .55 - dy / ry * .75) * .5 + .55 - d * .25 + (R() - .5) * .12;
+    let k = d > .8 ? 0 : Math.max(1, Math.min(pal.length - 1, Math.floor(s * pal.length)));
+    c.fillStyle = pal[k]; c.fillRect(cx + dx, cy + dy, 1, 1);
+  }
+}
+const groundCv = mk(WW, WH), g = groundCv.getContext('2d');
+(function paintGround() {
+  const n1 = vnoise(128), n2 = vnoise(24), img = g.createImageData(WW, WH), a = img.data;
+  const q = v => Math.max(0, Math.min(255, Math.round(v / 5) * 5));
+  for (let y = 0; y < WH; y++) for (let x = 0; x < WW; x++) {
+    const t = n1(x, y) * .6 + n2(x, y) * .4, h = (R() - .5) * 9, i = (y * WW + x) * 4;
+    let r = 58 + t * 34 + h, gg = 51 + t * 27 + h, b = 43 + t * 20 + h;
+    if (R() < .004) { r += 34; gg += 30; b += 26; }
+    a[i] = q(r); a[i + 1] = q(gg); a[i + 2] = q(b); a[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // cracks
+  g.fillStyle = 'rgba(25,20,16,.55)';
+  for (let k = 0; k < 70; k++) { let x = R() * WW, y = R() * WH, a2 = R() * 6.28; for (let s = 0; s < 30; s++) { g.fillRect(x | 0, y | 0, 1, 1); a2 += (R() - .5) * .9; x += Math.cos(a2); y += Math.sin(a2); } }
+  // landing pad around the refinery
+  const px = (refinery.x - 1) * T, py = (refinery.y - 1) * T, pw = (refinery.w + 3) * T, ph = (refinery.h + 3) * T;
+  g.fillStyle = '#3d3d38'; g.fillRect(px, py, pw, ph);
+  g.fillStyle = '#4a4a44'; for (let y = py; y < py + ph; y += 16) for (let x = px; x < px + pw; x += 16) g.fillRect(x + 1, y + 1, 14, 14);
+  g.fillStyle = '#56564e'; for (let y = py; y < py + ph; y += 16) for (let x = px; x < px + pw; x += 16) g.fillRect(x + 1, y + 1, 14, 1);
+  g.fillStyle = '#d9b227'; for (let x = px; x < px + pw; x += 8) { g.fillRect(x, py, 4, 2); g.fillRect(x, py + ph - 2, 4, 2); }
+  // rocks
+  const rockPal = ['#1d1a16', '#2e2924', '#433c34', '#5a5146', '#71665a', '#8b7f70'];
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (blocked[idx(x, y)] === 1) {
+    const cx = x * T + 8 + Math.round((R() - .5) * 3), cy = y * T + 9 + Math.round((R() - .5) * 3);
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx + 2, cy + 4, 9, 5, 0, 0, 7); g.fill();
+    blob(g, cx, cy, 8 + Math.floor(R() * 2), 7 + Math.floor(R() * 2), rockPal);
+  }
+  // the crater
+  const cx = (crater.x + 2) * T, cy = (crater.y + 2) * T;
+  blob(g, cx, cy, 40, 30, ['#2a241e', '#3e362d', '#5a4f42', '#776a59', '#8f8170']);
+  blob(g, cx + 2, cy + 2, 30, 21, ['#0b0907', '#120f0c', '#1a1612', '#221d17']);
+  blob(g, cx + 4, cy + 4, 16, 11, ['#050403', '#080605', '#0c0a08']);
+  g.fillStyle = '#0b0907';
+  for (let k = 0; k < 9; k++) { let a2 = k / 9 * 6.28 + R() * .4, r = 34, x = cx + Math.cos(a2) * r, y = cy + Math.sin(a2) * r * .75; for (let s = 0; s < 26; s++) { g.fillRect(x | 0, y | 0, 2, 1); a2 += (R() - .5) * .5; x += Math.cos(a2) * 1.2; y += Math.sin(a2) * .9; } }
+})();
+
+function sprite(w, h, f) { const c = mk(w, h), x = c.getContext('2d'); f((a, b, cw, ch, col) => { x.fillStyle = col; x.fillRect(a, b, cw, ch); }, x); return c; }
+const orePal = ['#2a1308', '#5c2a12', '#8f4419', '#c26a26', '#e8943a', '#ffc35a'];
+for (const o of ores) {
+  o.spr = [2, 3, 4].map(n => sprite(16, 16, (r, x) => {
+    x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(2, 12, 12, 3);
+    for (let k = 0; k < n; k++) blob(x, 4 + Math.floor(R() * 8), 6 + Math.floor(R() * 5), 3 + Math.floor(R() * 2), 3 + Math.floor(R() * 2), orePal);
+    r(5 + Math.floor(R() * 6), 5 + Math.floor(R() * 4), 1, 1, '#fff2c0');
+  }));
+}
+const refSpr = on => sprite(64, 72, r => {
+  r(0, 60, 64, 12, '#24241f'); r(0, 60, 64, 1, '#4a4a42');
+  r(4, 34, 38, 28, '#45463f'); r(4, 28, 38, 6, '#62635a'); r(4, 28, 38, 1, '#7f8075'); r(4, 61, 38, 1, '#2a2a26');
+  for (let i = 0; i < 5; i++) { r(8 + i * 7, 40, 4, 5, on ? '#ffcf6a' : '#151513'); if (on) r(8 + i * 7, 40, 4, 1, '#fff0b8'); }
+  r(18, 50, 10, 12, '#1e1f1c'); for (let i = 0; i < 5; i++) r(18 + i * 2, 48, 1, 2, '#d9b227');
+  const tc = ['#2c2d29', '#3a3b36', '#4a4b44', '#5c5d55', '#6f7066', '#5c5d55', '#4a4b44', '#3a3b36'];
+  for (let i = 0; i < 16; i++) r(44 + i, 26, 1, 34, tc[i >> 1]);
+  r(44, 24, 16, 3, '#7a7b70'); r(46, 22, 12, 2, '#8a8b80');
+  for (let k = 0; k < 3; k++) r(44, 32 + k * 9, 16, 1, '#22231f');
+  r(12, 8, 6, 22, '#3a3b36'); r(13, 8, 2, 22, '#55564e'); r(11, 6, 8, 3, '#22231f');
+  r(38, 46, 8, 3, '#5c5d55'); r(38, 46, 8, 1, '#7a7b70');
+  r(30, 18, 1, 10, '#6f7066');
+  r(4, 56, 38, 2, on ? '#6fd06a' : '#3a2a22');
+});
+const genSpr = on => sprite(32, 42, r => {
+  r(0, 32, 32, 10, '#24241f'); r(0, 32, 32, 1, '#4a4a42');
+  r(3, 12, 26, 24, '#4b4d47'); r(3, 8, 26, 5, '#6a6c63'); r(3, 8, 26, 1, '#85877c');
+  for (let i = 0; i < 4; i++) { r(5, 15 + i * 5, 3, 3, '#33352f'); r(24, 15 + i * 5, 3, 3, '#33352f'); }
+  r(10, 14, 12, 12, '#232a2e'); r(12, 16, 8, 8, on ? '#5ac8f0' : '#1c2226'); if (on) r(14, 18, 4, 4, '#c8f4ff');
+  r(3, 34, 26, 2, '#d9b227'); for (let i = 0; i < 7; i++) r(4 + i * 4, 34, 2, 2, '#1a1a16');
+  r(14, 2, 4, 7, '#55574f'); r(13, 1, 6, 2, on ? '#9fe8ff' : '#3a3c36');
+});
+const mastSpr = sprite(16, 44, r => {
+  r(2, 36, 12, 8, '#2a2a26'); r(2, 36, 12, 1, '#55564e'); r(4, 30, 8, 7, '#4b4d47');
+  r(7, 6, 2, 25, '#6f7066'); r(7, 6, 1, 25, '#8a8b80'); for (let k = 0; k < 4; k++) r(6, 10 + k * 6, 4, 1, '#3a3b36');
+});
+const depotSpr = sprite(32, 38, r => {
+  r(0, 28, 32, 10, '#24241f'); r(0, 28, 32, 1, '#4a4a42');
+  r(2, 10, 28, 22, '#4a473f'); r(2, 6, 28, 5, '#67645a'); r(2, 6, 28, 1, '#827f73');
+  r(6, 16, 20, 16, '#1c1b18'); r(8, 24, 16, 8, '#a4521f'); r(10, 22, 10, 4, '#d9822b'); r(12, 22, 3, 1, '#ffc35a'); r(18, 25, 2, 1, '#ffc35a');
+  r(2, 30, 28, 2, '#d9b227'); for (let i = 0; i < 7; i++) r(3 + i * 4, 30, 2, 2, '#1a1a16');
+});
+const SPR = {refinery: [refSpr(false), refSpr(true)], generator: [genSpr(false), genSpr(true)], mast: [mastSpr, mastSpr], depot: [depotSpr, depotSpr]};
+const rigSpr = (f, carry, work) => sprite(16, 16, r => {
+  r(2, 10, 12, 4, '#1c1c1a'); r(2, 10, 12, 1, '#3a3a36'); for (let i = 0; i < 6; i++) r(2 + ((i * 2 + f) % 12), 13, 1, 1, '#5a5a52');
+  r(3, 5, 10, 6, '#c9a227'); r(3, 5, 10, 1, '#ecd27a'); r(3, 9, 10, 2, '#8c6f17');
+  r(8, 6, 4, 2, '#5fd0e6'); r(8, 6, 4, 1, '#b8f2ff'); r(12, 6, 1, 2, '#2a2a26');
+  r(4, 2, 1, 3, '#6f6f68'); r(4, 1, 1, 1, '#e0533f');
+  r(11, 4, 3, 1, '#9a9a92'); r(13, 5, 1, 3, '#9a9a92'); r(14, 8, 1, 1, work ? '#fff2a0' : '#6f6f68');
+  if (carry) { r(5, 2, 4, 3, '#d9822b'); r(6, 2, 1, 1, '#ffc35a'); r(5, 4, 4, 1, '#8a3f14'); }
+});
+const RIG = [0, 1].map(c => [0, 1].map(f => [0, 1].map(w => rigSpr(f, c, w))));
+
+/* ---------- units, state ---------- */
+const w = {x: START.x * T + 8, y: START.y * T + 8, dir: 1, path: [], task: null, carry: 0, timer: 0, f: 0, ft: 0, work: false};
+let oreN = 50, sel = w, mode = null, menu = 'main', placing = null, won = false, found = false, timeT = 0;
+const cam = {x: 0, y: 0};
+let S = 2, shake = 0, tremT = 13, tremN = 0, visT = 0, infoT = 0;
+const parts = [], marks = [];
+const keys = new Set();
+const mouse = {x: -1, y: -1, in: false, touch: false};
+
+/* ---------- sound ---------- */
+let ac = null, soundOn = false;
+function tone(f, d, v, type = 'square') {
+  if (!soundOn || !ac) return;
+  const o = ac.createOscillator(), gn = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.value = f; gn.gain.setValueAtTime(v, t); gn.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(gn).connect(ac.destination); o.start(); o.stop(t + d + .02);
+}
+function rumble(d) {
+  if (!soundOn || !ac) return;
+  const n = ac.sampleRate * d, b = ac.createBuffer(1, n, ac.sampleRate), x = b.getChannelData(0);
+  let last = 0; for (let i = 0; i < n; i++) { last = last * .97 + (Math.random() * 2 - 1) * .03; x[i] = last * 6 * Math.sin(Math.PI * i / n); }
+  const s = ac.createBufferSource(), gn = ac.createGain(); gn.gain.value = .5; s.buffer = b; s.connect(gn).connect(ac.destination); s.start();
+}
+$('snd').addEventListener('click', () => {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
+  soundOn = !soundOn && !!ac;
+  $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
+  $('snd').setAttribute('aria-pressed', soundOn);
+});
+
+/* ---------- messages ---------- */
+function msg(t, cls) {
+  const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls;
+  const log = $('log'); log.appendChild(p);
+  while (log.children.length > 5) log.firstChild.remove();
+  setTimeout(() => { p.style.opacity = 0; setTimeout(() => p.remove(), 1000); }, 6500);
+}
+
+/* ---------- pathfinding (A*, 8 directions, no corner cutting) ---------- */
+const D8 = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
+function findPath(sx, sy, goal, hx, hy) {
+  const N = MW * MH, gs = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N), heap = [];
+  const push = (f, c) => { heap.push([f, c]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const h = (x, y) => { const dx = Math.abs(x - hx), dy = Math.abs(y - hy); return Math.max(dx, dy) + .414 * Math.min(dx, dy); };
+  const s = idx(sx, sy); gs[s] = 0; push(h(sx, sy), s);
+  while (heap.length) {
+    const c = pop()[1]; if (closed[c]) continue; closed[c] = 1;
+    const cx = c % MW, cy = (c - cx) / MW;
+    if (goal(cx, cy)) { const out = []; let k = c; while (k !== s) { out.push([k % MW, (k - k % MW) / MW]); k = came[k]; } return out.reverse(); }
+    for (const [dx, dy, cost] of D8) {
+      const nx = cx + dx, ny = cy + dy; if (!inb(nx, ny)) continue;
+      const ni = idx(nx, ny); if (blocked[ni] || closed[ni]) continue;
+      if (dx && dy && (blocked[idx(cx + dx, cy)] || blocked[idx(cx, cy + dy)])) continue;
+      const ng = gs[c] + cost; if (ng < gs[ni]) { gs[ni] = ng; came[ni] = c; push(ng + h(nx, ny), ni); }
+    }
+  }
+  return null;
+}
+const wt = () => [Math.floor(w.x / T), Math.floor(w.y / T)];
+const adj = (x, y, r) => { const dx = Math.max(r.x - x, 0, x - (r.x + r.w - 1)), dy = Math.max(r.y - y, 0, y - (r.y + r.h - 1)); return Math.max(dx, dy) === 1; };
+function pathTo(rect) { const [sx, sy] = wt(); if (adj(sx, sy, rect)) return []; return findPath(sx, sy, (x, y) => adj(x, y, rect), rect.x + rect.w / 2, rect.y + rect.h / 2); }
+function nearestFree(tx, ty) {
+  for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+    const x = tx + i, y = ty + j; if (inb(x, y) && !blocked[idx(x, y)]) return [x, y];
+  }
+  return null;
+}
+
+/* ---------- orders ---------- */
+function orderMove(tx, ty) {
+  const t = nearestFree(tx, ty); if (!t) return;
+  const [sx, sy] = wt(), p = findPath(sx, sy, (x, y) => x === t[0] && y === t[1], t[0], t[1]);
+  if (!p) { msg("The Rigger can't get there."); return; }
+  w.task = {type: 'move'}; w.path = p; w.work = false;
+  marks.push({x: t[0] * T + 8, y: t[1] * T + 8, t: .6}); tone(520, .05, .03);
+}
+function orderGather(o) {
+  const p = pathTo({x: o.x, y: o.y, w: 1, h: 1});
+  if (!p) { msg("The Rigger can't reach that ore."); return; }
+  w.task = {type: 'gather', ore: o, phase: w.carry ? 'toDrop' : 'toOre'}; w.path = w.carry ? (dropPath() || []) : p; w.work = false;
+  tone(620, .05, .03);
+}
+function orderBuild(b) {
+  const p = pathTo(b);
+  if (!p) { msg("The Rigger can't reach the site."); return; }
+  w.task = {type: 'build', b, phase: 'toSite'}; w.path = p; w.work = false; tone(620, .05, .03);
+}
+function stop() { w.task = null; w.path = []; w.work = false; }
+function drops() { return buildings.filter(b => b.done && (b.type === 'refinery' || b.type === 'depot')); }
+function nearestDrop() { let best = null, bd = 1e9; for (const b of drops()) { const d = Math.hypot(b.x + b.w / 2 - w.x / T, b.y + b.h / 2 - w.y / T); if (d < bd) { bd = d; best = b; } } return best; }
+function dropPath() { const b = nearestDrop(); return b ? pathTo(b) : null; }
+function oreNear(x, y, r) { let best = null, bd = r; for (const o of ores) { if (!explored[idx(o.x, o.y)]) continue; const d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; best = o; } } return best; }
+function smart(tx, ty) {
+  if (!inb(tx, ty)) return;
+  const o = oreAt.get(idx(tx, ty)), b = bAt[idx(tx, ty)];
+  if (o && explored[idx(tx, ty)]) orderGather(o);
+  else if (b && !b.done) orderBuild(b);
+  else orderMove(tx, ty);
+}
+function canPlace(type, x, y) {
+  const d = DEF[type], [wx, wy] = wt();
+  for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
+    const X = x + i, Y = y + j;
+    if (!inb(X, Y) || blocked[idx(X, Y)] || !explored[idx(X, Y)] || (X === wx && Y === wy)) return false;
+  }
+  return true;
+}
+function place(type, x, y) {
+  const d = DEF[type];
+  if (oreN < d.cost) { msg('Not enough ore.'); tone(160, .15, .04); return false; }
+  if (!canPlace(type, x, y)) { msg("Can't build there."); tone(160, .15, .04); return false; }
+  oreN -= d.cost; const b = addB(type, x, y, false); b.time = d.time;
+  orderBuild(b); return true;
+}
+function cancelBuild(b) { if (b.done) return; oreN += Math.floor(DEF[b.type].cost * .75); if (w.task && w.task.b === b) stop(); removeB(b); sel = null; msg(DEF[b.type].name + ' cancelled. 75% of the ore returned.'); renderCmd(); }
+function removeOre(o) { blocked[idx(o.x, o.y)] = 0; oreAt.delete(idx(o.x, o.y)); ores.splice(ores.indexOf(o), 1); }
+
+/* ---------- simulation ---------- */
+const SPEED = 46;
+function spark(x, y) { for (let k = 0; k < 2; k++) parts.push({x, y, vx: (Math.random() - .5) * 40, vy: -Math.random() * 40, life: .35, c: Math.random() < .5 ? '#fff2a0' : '#ffb84a', s: 1, gr: 90}); }
+function complete(b) {
+  b.done = true; tone(780, .12, .05); tone(1040, .18, .04);
+  msg(DEF[b.type].name + ' complete.', 'g');
+  if (b.type === 'generator') {
+    if (powers(b.x, b.y, b.w, b.h) && !refinery.powered) {
+      refinery.powered = true; $('o1').classList.add('done');
+      msg('Refinery power restored. Halden-4 is back online.', 'g');
+      msg('Okafor: Nice work, Marshal. Fuel lines are pressurising.', 'm');
+    } else if (!refinery.powered) msg('This generator is too far from the refinery. Build one inside the blue ring.');
+  }
+  if (b.type === 'mast') msg('Sensor mast online. Scanning the area.');
+  renderCmd();
+}
+function step(dt) {
+  timeT += dt;
+  // movement
+  if (w.path.length) {
+    const [nx, ny] = w.path[0], tx = nx * T + 8, ty = ny * T + 8, dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy), s = SPEED * dt;
+    if (Math.abs(dx) > .5) w.dir = dx > 0 ? 1 : -1;
+    if (d <= s) { w.x = tx; w.y = ty; w.path.shift(); } else { w.x += dx / d * s; w.y += dy / d * s; }
+    w.ft += dt; if (w.ft > .12) { w.ft = 0; w.f ^= 1; }
+  }
+  const t = w.task;
+  if (t && !w.path.length) {
+    const [sx, sy] = wt();
+    if (t.type === 'move') stop();
+    else if (t.type === 'gather') {
+      if (t.phase === 'toOre') {
+        if (!ores.includes(t.ore)) { const o = oreNear(sx, sy, 8); if (o) orderGather(o); else { stop(); msg('No more ore nearby.'); } }
+        else if (adj(sx, sy, {x: t.ore.x, y: t.ore.y, w: 1, h: 1})) { t.phase = 'mining'; w.timer = 2; w.work = true; w.dir = t.ore.x * T + 8 >= w.x ? 1 : -1; }
+        else { const p = pathTo({x: t.ore.x, y: t.ore.y, w: 1, h: 1}); if (p && p.length) w.path = p; else stop(); }
+      } else if (t.phase === 'mining') {
+        w.timer -= dt;
+        if (Math.random() < dt * 12) { spark(w.x + 7 * w.dir, w.y - 2); if (Math.random() < .3) tone(1400 + Math.random() * 600, .03, .015); }
+        if (w.timer <= 0) {
+          const take = Math.min(8, t.ore.amt); t.ore.amt -= take; w.carry = take; w.work = false;
+          if (t.ore.amt <= 0) { removeOre(t.ore); }
+          const p = dropPath(); if (!p) { stop(); msg('No drop-off point.'); } else { t.phase = 'toDrop'; w.path = p; }
+        }
+      } else if (t.phase === 'toDrop') {
+        const b = nearestDrop();
+        if (b && adj(sx, sy, b)) {
+          oreN += w.carry; parts.push({x: w.x, y: w.y - 14, vx: 0, vy: -14, life: 1, txt: '+' + w.carry, c: '#ffc35a'}); w.carry = 0; tone(880, .06, .03);
+          let o = ores.includes(t.ore) ? t.ore : oreNear(sx, sy, 10);
+          if (o) { t.ore = o; t.phase = 'toOre'; w.path = pathTo({x: o.x, y: o.y, w: 1, h: 1}) || []; } else { stop(); msg('No more ore nearby.'); }
+          renderCmd();
+        } else { const p = dropPath(); if (p && p.length) w.path = p; else stop(); }
+      }
+    } else if (t.type === 'build') {
+      if (!buildings.includes(t.b)) stop();
+      else if (t.phase === 'toSite') { if (adj(sx, sy, t.b)) { t.phase = 'building'; w.work = true; w.dir = t.b.x * T + t.b.w * 8 >= w.x ? 1 : -1; } else { const p = pathTo(t.b); if (p && p.length) w.path = p; else stop(); } }
+      else {
+        t.b.progress = Math.min(1, t.b.progress + dt / t.b.time);
+        if (Math.random() < dt * 14) { spark(w.x + 7 * w.dir, w.y - 2); if (Math.random() < .25) tone(1800 + Math.random() * 500, .02, .012); }
+        if (t.b.progress >= 1) { stop(); complete(t.b); }
+      }
+    }
+  }
+  if (!w.path.length && w.work) { w.ft += dt; if (w.ft > .2) { w.ft = 0; w.f ^= 1; } }
+  // visibility
+  visT -= dt;
+  if (visT <= 0) { visT = .15; updateVis(); }
+  // tremors
+  tremT -= dt;
+  if (tremT <= 0) {
+    tremT = 19; tremN++; shake = reduce ? 0 : 1.3; rumble(1.4);
+    if (tremN === 1) { msg('Tremor detected.'); msg('Marr: It came from the north-east. Nineteen seconds, like clockwork.', 'm'); }
+    else if (!found && tremN % 3 === 0) msg('Marr: Still north-east. Get eyes on it, Marshal.', 'm');
+    for (let k = 0; k < 40; k++) parts.push({x: cam.x + Math.random() * cv.width, y: cam.y + Math.random() * cv.height, vx: (Math.random() - .5) * 10, vy: -Math.random() * 6, life: 1 + Math.random(), c: 'rgba(160,140,115,.7)', s: 1});
+  }
+  shake = Math.max(0, shake - dt);
+  // refinery smoke
+  if (refinery.powered && Math.random() < dt * 4) parts.push({x: refinery.x * T + 15, y: (refinery.y + refinery.h) * T - 66, vx: 4 + Math.random() * 4, vy: -12, life: 2.2, c: 'rgba(120,120,112,.5)', s: 2, grow: 1});
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; if (p.gr) p.vy += p.gr * dt; if (p.grow) p.s += dt * 1.5; }
+  for (let i = marks.length - 1; i >= 0; i--) { marks[i].t -= dt; if (marks[i].t <= 0) marks.splice(i, 1); }
+  // camera
+  const cs = 300 * dt;
+  if (keys.has('ArrowLeft') || (mouse.in && !mouse.touch && mouse.x >= 0 && mouse.x < 4)) cam.x -= cs;
+  if (keys.has('ArrowRight') || (mouse.in && !mouse.touch && mouse.x > cv.width - 4)) cam.x += cs;
+  if (keys.has('ArrowUp') || (mouse.in && !mouse.touch && mouse.y >= 0 && mouse.y < 4)) cam.y -= cs;
+  if (keys.has('ArrowDown') || (mouse.in && !mouse.touch && mouse.y > cv.height - 4)) cam.y += cs;
+  clampCam();
+  // win
+  if (!won && refinery.powered && found) { won = true; setTimeout(() => { $('win').classList.add('show'); $('keep').focus(); tone(660, .2, .05); tone(990, .4, .04); }, 2500); }
+}
+function updateVis() {
+  visible.fill(0);
+  const see = (cx, cy, r) => { for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(MH - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(MW - 1, Math.ceil(cx + r)); x++) if ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2 <= r * r) { visible[idx(x, y)] = 1; explored[idx(x, y)] = 1; } };
+  see(w.x / T, w.y / T, 6.5);
+  for (const b of buildings) see(b.x + b.w / 2, b.y + b.h / 2, b.done ? (b.type === 'refinery' ? 6 : DEF[b.type].sight) : 2.5);
+  if (!found) for (let j = 0; j < crater.h; j++) for (let i = 0; i < crater.w; i++) if (visible[idx(crater.x + i, crater.y + j)]) found = true;
+  if (found && !$('o2').classList.contains('done')) {
+    $('o2').classList.add('done'); shake = reduce ? 0 : 1; rumble(1);
+    msg('Marr: That crater... the readings peak right underneath it.', 'm');
+    msg('Marr: Whatever it is, it is very large. And it is still digging.', 'm');
+  }
+  const d = fogImg.data;
+  for (let i = 0; i < MW * MH; i++) d[i * 4 + 3] = !explored[i] ? 255 : visible[i] ? 0 : 150;
+  fctx.putImageData(fogImg, 0, 0);
+}
+const fogC = mk(MW, MH), fctx = fogC.getContext('2d'), fogImg = fctx.createImageData(MW, MH);
+function clampCam() { cam.x = Math.max(0, Math.min(WW - cv.width, cam.x)); cam.y = Math.max(0, Math.min(WH - cv.height, cam.y)); }
+function centerOn(x, y) { cam.x = x - cv.width / 2; cam.y = y - cv.height / 2; clampCam(); }
+
+/* ---------- rendering ---------- */
+function ghostTile() { const d = DEF[placing]; return [Math.floor((mouse.x + cam.x) / T - d.w / 2 + .5), Math.floor((mouse.y + cam.y) / T - d.h / 2 + .5)]; }
+function draw() {
+  const vw = cv.width, vh = cv.height;
+  const sx = Math.round(cam.x + (shake ? (Math.random() - .5) * 4 * shake : 0)), sy = Math.round(cam.y + (shake ? (Math.random() - .5) * 4 * shake : 0));
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, vw, vh);
+  ctx.drawImage(groundCv, -sx, -sy);
+  // power ring while placing a generator
+  if (mode === 'place' && placing === 'generator' && !refinery.powered) {
+    const cx = (refinery.x + refinery.w / 2) * T - sx, cy = (refinery.y + refinery.h / 2) * T - sy;
+    ctx.fillStyle = 'rgba(110,210,255,.8)';
+    for (let a = 0; a < 6.283; a += .045) ctx.fillRect(Math.round(cx + Math.cos(a) * PR * T), Math.round(cy + Math.sin(a) * PR * T), 1, 1);
+  }
+  // sorted drawables
+  const list = [];
+  for (const o of ores) if (explored[idx(o.x, o.y)]) list.push({y: o.y * T + 16, f: () => ctx.drawImage(o.spr[o.amt > 133 ? 2 : o.amt > 66 ? 1 : 0], o.x * T - sx, o.y * T - sy)});
+  for (const b of buildings) list.push({y: (b.y + b.h) * T, f: () => drawB(b, sx, sy)});
+  list.push({y: w.y + 6, f: () => drawRig(sx, sy)});
+  list.sort((a, b) => a.y - b.y);
+  // selection marker under things
+  if (sel === w) { ctx.fillStyle = '#6be36b'; for (let a = 0; a < 6.283; a += .3) ctx.fillRect(Math.round(w.x - sx + Math.cos(a) * 8), Math.round(w.y - sy + 5 + Math.sin(a) * 3), 1, 1); }
+  for (const d of list) d.f();
+  if (sel && sel !== w && buildings.includes(sel)) {
+    const x = sel.x * T - sx, y = sel.y * T - sy, W = sel.w * T, H = sel.h * T; ctx.fillStyle = '#6be36b';
+    for (const [a, b, c, e] of [[x, y, 5, 1], [x, y, 1, 5], [x + W - 5, y, 5, 1], [x + W - 1, y, 1, 5], [x, y + H - 1, 5, 1], [x, y + H - 5, 1, 5], [x + W - 5, y + H - 1, 5, 1], [x + W - 1, y + H - 5, 1, 5]]) ctx.fillRect(a, b, c, e);
+  }
+  // particles
+  for (const p of parts) {
+    if (p.txt) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.font = '8px monospace'; ctx.fillText(p.txt, Math.round(p.x - sx - 6), Math.round(p.y - sy)); ctx.globalAlpha = 1; continue; }
+    ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x - sx), Math.round(p.y - sy), Math.ceil(p.s), Math.ceil(p.s)); ctx.globalAlpha = 1;
+  }
+  for (const m of marks) { const r = Math.round(m.t * 8) + 1; ctx.fillStyle = '#6be36b'; ctx.fillRect(m.x - sx - r, m.y - sy, r * 2 + 1, 1); ctx.fillRect(m.x - sx, m.y - sy - r, 1, r * 2 + 1); }
+  // fog (soft edges)
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(fogC, -sx, -sy, WW, WH); ctx.imageSmoothingEnabled = false;
+  // placement ghost
+  if (mode === 'place' && mouse.in) {
+    const d = DEF[placing], [gx, gy] = ghostTile(), ok = canPlace(placing, gx, gy) && oreN >= d.cost;
+    const pw = placing === 'generator' && !refinery.powered && powers(gx, gy, d.w, d.h);
+    ctx.globalAlpha = .55; const sp = SPR[placing][1]; ctx.drawImage(sp, gx * T - sx, (gy + d.h) * T - sp.height - sy); ctx.globalAlpha = 1;
+    ctx.fillStyle = ok ? 'rgba(110,230,110,.35)' : 'rgba(230,70,50,.4)';
+    for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const X = gx + i, Y = gy + j, good = inb(X, Y) && !blocked[idx(X, Y)] && explored[idx(X, Y)]; ctx.fillStyle = !(ok || good && oreN >= d.cost) ? 'rgba(230,70,50,.4)' : pw ? 'rgba(110,200,255,.45)' : 'rgba(110,230,110,.35)'; ctx.fillRect(X * T - sx + 1, Y * T - sy + 1, T - 2, T - 2); }
+  }
+}
+function drawB(b, sx, sy) {
+  const sp = SPR[b.type][b.type === 'refinery' ? (b.powered ? 1 : 0) : (b.done ? 1 : 0)];
+  const x = b.x * T - sx, bottom = (b.y + b.h) * T - sy, y = bottom - sp.height;
+  if (!b.done) {
+    ctx.strokeStyle = '#8a8172'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, bottom - b.h * T + .5, b.w * T - 1, b.h * T - 1);
+    const hh = Math.max(1, Math.round(sp.height * b.progress));
+    ctx.drawImage(sp, 0, sp.height - hh, sp.width, hh, x, bottom - hh, sp.width, hh);
+    ctx.fillStyle = '#d9b227'; for (let i = 0; i < b.w * T; i += 4) ctx.fillRect(x + i, bottom - hh, 2, 1);
+    ctx.fillStyle = '#120d0b'; ctx.fillRect(x, bottom - b.h * T - 5, b.w * T, 3); ctx.fillStyle = '#a6d86c'; ctx.fillRect(x, bottom - b.h * T - 5, Math.round(b.w * T * b.progress), 3);
+    return;
+  }
+  ctx.drawImage(sp, x, y);
+  if (b.type === 'refinery' && !b.powered && Math.floor(timeT * 2) % 2) { ctx.fillStyle = '#ff3b2f'; ctx.fillRect(x + 29, y + 16, 3, 2); }
+  if (b.type === 'generator') { ctx.fillStyle = Math.sin(timeT * 5) > 0 ? '#e6fbff' : '#7fd6f5'; ctx.fillRect(x + 15, y + 19, 2, 2); }
+  if (b.type === 'mast') {
+    const wd = Math.round(Math.abs(Math.sin(timeT * 1.6)) * 6) + 1;
+    ctx.fillStyle = '#a9aba0'; ctx.fillRect(x + 8 - wd, y + 3, wd * 2, 2); ctx.fillStyle = '#6f7066'; ctx.fillRect(x + 8 - wd, y + 5, wd * 2, 1);
+    if (Math.floor(timeT * 1.5) % 2) { ctx.fillStyle = '#6be36b'; ctx.fillRect(x + 7, y + 1, 2, 2); }
+  }
+}
+function drawRig(sx, sy) {
+  const sp = RIG[w.carry ? 1 : 0][w.f][w.work && w.f ? 1 : 0];
+  const x = Math.round(w.x - sx), y = Math.round(w.y - sy - 10);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x - 6, y + 13, 12, 2);
+  if (w.dir < 0) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(sp, -8, 0); ctx.restore(); } else ctx.drawImage(sp, x - 8, y);
+}
+function drawMini() {
+  const img = mctx.createImageData(128, 96), d = img.data;
+  for (let y = 0; y < 96; y++) for (let x = 0; x < 128; x++) {
+    const tx = x >> 1, ty = y >> 1, i = idx(tx, ty), k = (y * 128 + x) * 4;
+    let c;
+    if (!explored[i]) c = [0, 0, 0];
+    else { const bl = blocked[i]; c = bl === 1 ? [92, 82, 70] : bl === 2 ? [217, 130, 43] : bl === 3 ? [107, 227, 107] : bl === 4 ? [30, 24, 18] : [70, 62, 52]; if (!visible[i]) c = c.map(v => v * .55); }
+    d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
+  }
+  mctx.putImageData(img, 0, 0);
+  mctx.fillStyle = '#fff'; mctx.fillRect(Math.round(w.x / T * 2) - 1, Math.round(w.y / T * 2) - 1, 3, 3);
+  mctx.strokeStyle = '#fff'; mctx.lineWidth = 1;
+  mctx.strokeRect(Math.round(cam.x / T * 2) + .5, Math.round(cam.y / T * 2) + .5, Math.round(cv.width / T * 2) - 1, Math.round(cv.height / T * 2) - 1);
+}
+function drawInfo() {
+  pctx.fillStyle = '#0c1418'; pctx.fillRect(0, 0, 32, 32);
+  const name = $('iname'), st = $('istat'), bar = $('ibar');
+  if (!sel || (sel !== w && !buildings.includes(sel))) { if (sel) { sel = null; renderCmd(); } name.textContent = 'Nothing selected'; st.textContent = 'Ore: ' + oreN; bar.style.display = 'none'; return; }
+  if (sel === w) {
+    pctx.save(); pctx.scale(2, 2); pctx.drawImage(RIG[w.carry ? 1 : 0][w.f][w.work && w.f ? 1 : 0], 0, 0); pctx.restore();
+    name.textContent = 'Rigger';
+    const t = w.task;
+    st.textContent = !t ? (w.carry ? 'Carrying ' + w.carry + ' ore' : 'Idle') : t.type === 'move' ? 'Moving'
+      : t.type === 'gather' ? (t.phase === 'mining' ? 'Mining ore' : t.phase === 'toDrop' ? 'Carrying ' + w.carry + ' ore' : 'Heading to ore')
+      : (t.phase === 'building' ? 'Building ' + DEF[t.b.type].name : 'Heading to build ' + DEF[t.b.type].name);
+    if (t && t.type === 'gather' && t.phase === 'mining') { bar.style.display = 'block'; $('ibari').style.width = Math.round((1 - w.timer / 2) * 100) + '%'; }
+    else if (t && t.type === 'build') { bar.style.display = 'block'; $('ibari').style.width = Math.round(t.b.progress * 100) + '%'; }
+    else bar.style.display = 'none';
+  } else {
+    const b = sel, sp = SPR[b.type][b.type === 'refinery' ? (b.powered ? 1 : 0) : (b.done ? 1 : 0)], sc = Math.min(32 / sp.width, 32 / sp.height);
+    pctx.drawImage(sp, (32 - sp.width * sc) / 2, (32 - sp.height * sc) / 2, sp.width * sc, sp.height * sc);
+    name.textContent = DEF[b.type].name;
+    st.textContent = !b.done ? 'Under construction, ' + Math.round(b.progress * 100) + '%' : b.type === 'refinery' ? (b.powered ? 'Powered. Ore drop-off.' : 'No power. Ore drop-off.') : b.type === 'generator' ? 'Online' : b.type === 'mast' ? 'Scanning' : 'Ore drop-off';
+    bar.style.display = b.done ? 'none' : 'block'; $('ibari').style.width = Math.round(b.progress * 100) + '%';
+  }
+}
+
+/* ---------- command card ---------- */
+let cmds = [];
+function renderCmd() {
+  $('oren').textContent = oreN;
+  if (mode) cmds = [{label: 'Cancel', key: 'Escape', k: 'Esc', act: () => { mode = null; placing = null; renderCmd(); }}];
+  else if (sel === w && menu === 'build') cmds = ['generator', 'mast', 'depot'].map(t => ({label: DEF[t].name, key: DEF[t].key, cost: DEF[t].cost, act: () => { if (oreN < DEF[t].cost) { msg('Not enough ore.'); tone(160, .15, .04); return; } mode = 'place'; placing = t; renderCmd(); }}))
+    .concat([{label: 'Back', key: 'Escape', k: 'Esc', act: () => { menu = 'main'; renderCmd(); }}]);
+  else if (sel === w) cmds = [
+    {label: 'Move', key: 'M', act: () => { mode = 'move'; renderCmd(); }},
+    {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }},
+    {label: 'Gather', key: 'G', act: () => { mode = 'gather'; renderCmd(); }},
+    {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }}];
+  else if (sel && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel)}];
+  else cmds = [];
+  const hint = $('help');
+  hint.textContent = mode === 'place' ? 'Click to place the ' + DEF[placing].name + '. Right-click or Esc to cancel.' + (placing === 'generator' && !refinery.powered ? ' Blue means it will power the refinery.' : '')
+    : mode === 'move' ? 'Click where the Rigger should go.' : mode === 'gather' ? 'Click an ore deposit.'
+    : 'Click the Rigger to select it. Click ore to mine, click the ground or right-click to move. Arrow keys or the minimap move the view.';
+  $('cmd').innerHTML = cmds.map((c, i) => {
+    const lbl = c.k ? c.label + ' (' + c.k + ')' : c.label.replace(c.key, '<u>' + c.key + '</u>');
+    const cost = c.cost ? '<small class="' + (oreN < c.cost ? 'no' : '') + '">' + c.cost + ' ore</small>' : '';
+    return '<button type="button" data-i="' + i + '">' + (c.label.includes(c.key) || c.k ? lbl : c.label + ' (' + c.key + ')') + cost + '</button>';
+  }).join('');
+}
+$('cmd').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const c = cmds[+b.dataset.i]; if (c) { c.act(); tone(500, .04, .03); } } });
+
+/* ---------- input ---------- */
+function toInternal(e, el) { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) * el.width / r.width, (e.clientY - r.top) * el.height / r.height]; }
+let down = null;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerenter', e => { mouse.in = true; mouse.touch = e.pointerType !== 'mouse'; });
+cv.addEventListener('pointerleave', () => { mouse.in = false; });
+cv.addEventListener('pointermove', e => {
+  [mouse.x, mouse.y] = toInternal(e, cv); mouse.in = true; mouse.touch = e.pointerType !== 'mouse';
+  if (down && down.touch) { const dx = e.clientX - down.cx, dy = e.clientY - down.cy; if (down.pan || Math.hypot(dx, dy) > 10) { down.pan = true; cam.x = down.camx - dx * cv.width / cv.clientWidth; cam.y = down.camy - dy * cv.height / cv.clientHeight; clampCam(); } }
+});
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); [mouse.x, mouse.y] = toInternal(e, cv);
+  down = {btn: e.button, cx: e.clientX, cy: e.clientY, camx: cam.x, camy: cam.y, touch: e.pointerType !== 'mouse', pan: false};
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; if (!d.pan) click(d.btn); });
+function click(btn) {
+  const wx = mouse.x + cam.x, wy = mouse.y + cam.y, tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+  if (mode === 'place') { if (btn === 2) { mode = null; placing = null; } else { const [gx, gy] = ghostTile(); if (place(placing, gx, gy)) { mode = null; placing = null; menu = 'main'; } } renderCmd(); return; }
+  if (mode === 'move') { if (btn !== 2) orderMove(tx, ty); mode = null; renderCmd(); return; }
+  if (mode === 'gather') { const o = oreAt.get(idx(tx, ty)); if (btn !== 2) { if (o && explored[idx(tx, ty)]) orderGather(o); else msg('Pick an ore deposit.'); } mode = null; renderCmd(); return; }
+  if (btn === 2) { if (sel === w) smart(tx, ty); return; }
+  const hitW = Math.abs(wx - w.x) < 9 && wy > w.y - 12 && wy < w.y + 6;
+  if (hitW) { sel = w; menu = 'main'; tone(700, .05, .03); renderCmd(); return; }
+  const b = inb(tx, ty) && bAt[idx(tx, ty)];
+  if (b && !(sel === w && !b.done)) { sel = b; renderCmd(); return; }
+  if (sel === w) smart(tx, ty);
+  else if (b) { sel = b; renderCmd(); }
+}
+// minimap
+let mmDown = false;
+function mmAt(e) { const [x, y] = toInternal(e, mm); return [x / 2, y / 2]; }
+mm.addEventListener('contextmenu', e => e.preventDefault());
+mm.addEventListener('pointerdown', e => { e.preventDefault(); const [tx, ty] = mmAt(e); if (e.button === 2) { if (sel === w) smart(Math.floor(tx), Math.floor(ty)); return; } mmDown = true; mm.setPointerCapture(e.pointerId); centerOn(tx * T, ty * T); });
+mm.addEventListener('pointermove', e => { if (mmDown) { const [tx, ty] = mmAt(e); centerOn(tx * T, ty * T); } });
+mm.addEventListener('pointerup', () => { mmDown = false; });
+// keyboard
+addEventListener('keydown', e => {
+  if ($('win').classList.contains('show')) return;
+  if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); return; }
+  if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+  if (e.key === 'Escape') {
+    if (mode) { mode = null; placing = null; } else if (menu === 'build') menu = 'main'; else sel = null;
+    renderCmd(); return;
+  }
+  if (e.key === ' ' || e.key === 'Home') { centerOn(w.x, w.y); e.preventDefault(); return; }
+  const k = e.key.toUpperCase(), c = cmds.find(c => c.key === k);
+  if (c) { c.act(); tone(500, .04, .03); }
+});
+addEventListener('keyup', e => keys.delete(e.key));
+addEventListener('blur', () => keys.clear());
+$('keep').addEventListener('click', () => $('win').classList.remove('show'));
+
+/* ---------- boot ---------- */
+const view = $('view');
+function fit() {
+  S = innerWidth >= 1200 ? 3 : 2;
+  cv.width = Math.max(160, Math.ceil(view.clientWidth / S)); cv.height = Math.max(120, Math.ceil(view.clientHeight / S));
+  ctx.imageSmoothingEnabled = false; clampCam();
+}
+const ro = new ResizeObserver(fit); ro.observe(view);
+fit(); updateVis(); centerOn(w.x + 40, w.y - 20); renderCmd();
+let last = performance.now(), mmT = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  step(dt); draw();
+  mmT -= dt; if (mmT <= 0) { mmT = .1; drawMini(); }
+  infoT -= dt; if (infoT <= 0) { infoT = .1; drawInfo(); $('oren').textContent = oreN; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+requestAnimationFrame(() => { $('fade').style.opacity = 0; });
+setTimeout(() => { msg('Uplink established. The Halden-4 refinery has no power.'); msg('Okafor: Your Rigger is on the ground, Marshal. Mine some ore and get a generator up.', 'm'); }, 600);
+}
+</script>
+</body>
+</html>

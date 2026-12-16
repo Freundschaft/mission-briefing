@@ -15,9 +15,19 @@ A retro sci-fi mission briefing screen, in the style of late-90s real-time strat
 
 All characters, art and dialogue are original.
 
+## The mission
+
+Press **Start** at the end of the briefing to land on Halden-4 (`game.html`), a small pixel-art real-time strategy prototype. You command a single engineering mech, the Rigger:
+
+- **Mine ore:** click a rust-orange deposit, and the Rigger mines it and hauls the ore to the nearest drop-off on its own.
+- **Build:** a **Generator** (75 ore) restores power when it's built close to the refinery; the preview turns blue when it will. A **Sensor mast** (50) reveals a wide area, and an **Ore depot** (100) is a closer drop-off point.
+- **Explore:** the fog of war hides the source of the tremors, which shake the ground every 19 seconds.
+
+Controls: left-click selects, click the ground or right-click to move, click ore to mine. Hotkeys follow the command card (M, S, G, B, then G/S/D to build; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, drag to pan.
+
 ## Run it
 
-It's one self-contained file. Open `index.html` in a browser, or serve the folder with any static host.
+Each page is one self-contained file. Open `index.html` in a browser, or serve the folder with any static host.
 
 ## Make your own briefing
 

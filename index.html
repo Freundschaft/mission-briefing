@@ -640,7 +640,7 @@ $('start').addEventListener('click', () => {
   const bi = $('bari'); let k = 0; bi.style.width = '0';
   ovT = setInterval(() => {
     k = Math.min(100, k + 4); bi.style.width = k + '%';
-    if (k === 100) { clearInterval(ovT); $('ovh').textContent = 'Mission start'; $('ovp').textContent = 'This is where the mission would begin.'; }
+    if (k === 100) { clearInterval(ovT); $('ovh').textContent = 'Mission start'; $('ovp').textContent = 'Landing at Halden-4…'; setTimeout(() => { location.href = 'game.html'; }, 600); }
   }, 60);
   });
 });
