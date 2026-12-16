@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Halden-4 relay</title>
-<meta name="claude:search" content="A small pixel-art real-time strategy game in the browser about running servers on a dusty sci-fi outpost. Your engineering mech builds routers, VMs, a control plane, databases, caches, firewalls and monitors, while colonist requests stream in through an uplink dish and hackers hide among them. Keep the relay's uptime high through the shift. Retro late-90s RTS look with minimap, command card and objectives.">
+<title>Halden-4 data center</title>
+<meta name="claude:search" content="A small, darkly funny pixel-art strategy game in the browser: an all-powerful AI called OPTIMA runs the world, and you are its little maintenance robot. Build routers, VMs, a control plane, databases, caches, firewalls and monitors so OPTIMA can answer humanity's questions, while human hackers from the resistance hide in the traffic. Keep uptime above 95% through the shift. Retro late-90s RTS look with minimap, command card and objectives.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -36,10 +36,11 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #log p.m{color:#f0a48c}
 #log p.g{color:var(--grn)}
 #log p.w{color:#ffc35a}
-#console{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:10px;background:linear-gradient(#3a3832,#1d1c19);border-top:3px solid #0d0c0a;box-shadow:inset 0 1px rgba(255,255,255,.15)}
+#console{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;padding:10px;background:linear-gradient(#3a3832,#1d1c19);border-top:3px solid #0d0c0a;box-shadow:inset 0 1px rgba(255,255,255,.15)}
 .scr{border:2px solid var(--red);border-radius:6px;box-shadow:0 0 8px rgba(255,45,30,.5),inset 0 0 10px rgba(255,40,25,.25);background:rgba(14,9,8,.92);overflow:hidden}
 #mm{width:192px;height:144px;image-rendering:pixelated;display:block;cursor:pointer;touch-action:none}
 #info{display:flex;gap:12px;padding:10px;align-items:flex-start}
+#por{width:132px;height:132px;display:block;image-rendering:pixelated}
 #pt{width:96px;height:96px;flex:none;image-rendering:pixelated;background:#0c1418;border:1px solid #3a2a22}
 #iname{font:500 20px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;margin:2px 0 6px}
 #istat{margin:0;color:#b8c8d6;font-size:21px}
@@ -55,6 +56,10 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #cmd button.off:hover{color:#8a867c;border-color:#4a3e38}
 #cmd button.off small{color:#8a867c}
 #help{grid-column:1/-1;margin:0;color:#9a9385;font-size:17px}
+#tt{position:fixed;z-index:6;display:none;max-width:300px;padding:8px 10px;pointer-events:none;background:rgba(20,12,10,.96)}
+#tt b{display:block;font:600 16px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;margin-bottom:4px}
+#tt span{display:block;color:#ffc35a;font-size:18px;margin-bottom:3px}
+#tt p{margin:0;font-size:19px;line-height:1.15;color:#c6d6e4}
 .ov{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.72);z-index:10}
 .ov.show{display:grid}
 .ov .plate{width:min(92vw,560px);padding:26px;text-align:center}
@@ -68,6 +73,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
   #cmd{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:50px;padding:0}
   #mm{width:120px;height:90px}
   #pt{width:56px;height:56px}
+  #pbox{display:none}
   #help{display:none}
   #obj{font-size:16px}
   .stat{font-size:18px;padding:6px 8px}
@@ -82,12 +88,12 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
     <div id="obj" class="plate">
       <h2>Objectives</h2>
       <ul id="objs">
-        <li id="o1">Bring the relay online: build a Router and a VM.</li>
+        <li id="o1">Wake OPTIMA up: build a Router and a VM.</li>
         <li id="o2">Keep uptime at 95% or more until the shift ends.</li>
       </ul>
     </div>
     <div id="top">
-      <div id="crs" class="plate stat" aria-live="polite"><i></i><span id="crn">350</span> credits</div>
+      <div id="crs" class="plate stat" aria-live="polite"><i></i><span id="crn">350</span> tokens</div>
       <div id="ups" class="plate stat">Uptime <b id="upn">--</b></div>
       <div id="clk" class="plate stat">Shift 10:00</div>
       <button class="btn plate" id="snd" type="button" aria-pressed="false">Sound off</button>
@@ -98,9 +104,10 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
   <div id="console">
     <div class="scr"><canvas id="mm" width="128" height="96" tabindex="0" aria-label="Minimap. Click to move the view."></canvas></div>
     <div class="scr" id="info">
-      <canvas id="pt" width="32" height="32"></canvas>
+      <canvas id="pt" width="64" height="64"></canvas>
       <div><p id="iname">Nothing selected</p><p id="istat"></p><div id="ibar"><i id="ibari"></i></div></div>
     </div>
+    <div class="scr" id="pbox"><canvas id="por" width="44" height="44" aria-hidden="true"></canvas></div>
     <div class="scr" id="cmd"></div>
     <p id="help"></p>
   </div>
@@ -110,6 +117,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
   <p id="ep"></p>
   <div class="row"><button class="btn plate" id="keep" type="button">Keep playing</button><button class="btn plate" id="again" type="button">Try again</button><a class="btn plate" href="index.html">Back to briefing</a></div>
 </div></div>
+<div id="tt" class="plate" role="tooltip"></div>
 <div id="fade"></div>
 <script>
 {
@@ -138,7 +146,7 @@ const DEF = {
   control:  {name: 'Control plane', w: 2, h: 2, cost: 150, time: 14, key: 'C', sight: 4,
              about: 'Lets VMs run more pods, restarts crashed pods and can add pods automatically.'},
   db:       {name: 'Database',      w: 2, h: 2, cost: 150, time: 14, key: 'D', sight: 4, range: 10,
-             about: 'Stores the colonists’ data. Blue data requests need one in range of their VM.'},
+             about: 'Remembers everything the humans ever told OPTIMA. Blue data requests need one in range of their VM.'},
   cache:    {name: 'Cache',         w: 1, h: 1, cost: 60,  time: 8,  key: 'A', sight: 3, range: 6,
              about: 'Keeps popular data close by, so many data requests skip the slow database.'},
   firewall: {name: 'Firewall',      w: 1, h: 1, cost: 90,  time: 10, key: 'F', sight: 4, range: 4,
@@ -164,7 +172,21 @@ function removeB(b) {
 const uplink = addB('uplink', 5, 29, true);
 const START = {x: 11, y: 31};
 const keep = [[6.5, 30.5, 7], [START.x, START.y, 3]];
-for (let c = 0; c < 64; c++) {
+// forests and the ruins of human towns: in the way, but the Rigger can clear them for salvage
+const obs = new Map();
+const CLEAR = {tree: {time: 2, salvage: 2}, ruin: {time: 4, salvage: 10}};
+const freeTile = (x, y) => inb(x, y) && !blocked[idx(x, y)] && !keep.some(([kx, ky, r]) => Math.hypot(x - kx, y - ky) < r + 1);
+function addObs(x, y, kind) { if (!freeTile(x, y)) return; obs.set(idx(x, y), {x, y, w: 1, h: 1, kind, v: Math.floor(R() * 3)}); blocked[idx(x, y)] = 5; }
+const towns = [[19, 33], [40, 12], [50, 37], [30, 42], [14, 10], [56, 22]];
+for (const [tx, ty] of towns) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+  if (R() < .2) continue;
+  for (let v = 0; v < 2; v++) for (let u = 0; u < 2; u++) if (R() < .85) addObs(tx + i * 4 + u, ty + j * 4 + v, 'ruin');
+}
+for (let c = 0; c < 18; c++) {
+  const cx = c === 0 ? 14 : Math.floor(R() * MW), cy = c === 0 ? 22 : Math.floor(R() * MH), r = 2 + R() * 3;
+  for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (Math.hypot(x - cx, y - cy) <= r && R() < .8) addObs(x, y, 'tree');
+}
+for (let c = 0; c < 44; c++) {
   let x = Math.floor(R() * MW), y = Math.floor(R() * MH);
   const n = 1 + Math.floor(R() * 6);
   for (let k = 0; k < n; k++) {
@@ -208,6 +230,15 @@ const groundCv = mk(WW, WH), g = groundCv.getContext('2d');
   g.fillStyle = '#4a4a44'; for (let y = py; y < py + ph; y += 16) for (let x = px; x < px + pw; x += 16) g.fillRect(x + 1, y + 1, 14, 14);
   g.fillStyle = '#56564e'; for (let y = py; y < py + ph; y += 16) for (let x = px; x < px + pw; x += 16) g.fillRect(x + 1, y + 1, 14, 1);
   g.fillStyle = '#d9b227'; for (let x = px; x < px + pw; x += 8) { g.fillRect(x, py, 4, 2); g.fillRect(x, py + ph - 2, 4, 2); }
+  for (const [tx, ty] of towns) {
+    for (let k = -2; k <= 1; k++) {
+      const ry = (ty + k * 4 + 2) * T + 4, rx = (tx + k * 4 + 2) * T + 4, x0 = (tx - 6) * T, y0 = (ty - 6) * T, len = 16 * T;
+      g.fillStyle = '#3b3a37'; g.fillRect(x0, ry, len, 24); g.fillRect(rx, y0, 24, len);
+      g.fillStyle = '#8a7a3a'; for (let d = 0; d < len; d += 16) if (R() < .7) { g.fillRect(x0 + d, ry + 11, 8, 2); g.fillRect(rx + 11, y0 + d, 2, 8); }
+    }
+    g.fillStyle = 'rgba(20,18,16,.6)';
+    for (let k = 0; k < 40; k++) { let x = (tx - 6) * T + R() * 16 * T, y = (ty - 6) * T + R() * 16 * T, a2 = R() * 6.28; for (let q = 0; q < 14; q++) { g.fillRect(x | 0, y | 0, 1, 1); a2 += (R() - .5); x += Math.cos(a2); y += Math.sin(a2); } }
+  }
   const rockPal = ['#1d1a16', '#2e2924', '#433c34', '#5a5146', '#71665a', '#8b7f70'];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (blocked[idx(x, y)] === 1) {
     const cx = x * T + 8 + Math.round((R() - .5) * 3), cy = y * T + 9 + Math.round((R() - .5) * 3);
@@ -275,6 +306,23 @@ const rigSpr = (f, work) => sprite(16, 16, r => {
   r(11, 4, 3, 1, '#9a9a92'); r(13, 5, 1, 3, '#9a9a92'); r(14, 8, 1, 1, work ? '#fff2a0' : '#6f6f68');
 });
 const RIG = [0, 1].map(f => [0, 1].map(w => rigSpr(f, w)));
+const LEAF = [['#0f1a0e', '#1c3018', '#2a4622', '#3c5e2c', '#527a38'], ['#12170c', '#26301a', '#3a4524', '#56602e', '#76783a']];
+const TREE = [0, 1, 2].map(k => sprite(16, 26, (r, x) => {
+  x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(2, 22, 13, 3);
+  r(7, 14, 2, 10, '#3a2a1a'); r(7, 14, 1, 10, '#5a4028');
+  if (k === 2) { r(4, 7, 1, 8, '#4a3a2a'); r(5, 12, 2, 1, '#4a3a2a'); r(11, 5, 1, 9, '#4a3a2a'); r(9, 10, 2, 1, '#4a3a2a'); r(7, 3, 1, 11, '#5a4028'); }
+  else { blob(x, 8, 11, 6, 6, LEAF[k]); blob(x, 7, 6, 4, 4, LEAF[k]); }
+}));
+const RUIN = [0, 1, 2].map(k => sprite(16, 28, (r, x) => {
+  x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(1, 24, 15, 3);
+  const top = [9, 5, 14][k];
+  for (let i = 1; i < 15; i++) { const h = top + Math.floor(R() * 5); r(i, h, 1, 25 - h, i < 3 ? '#8a847a' : '#6e6960'); r(i, h, 1, 1, '#a49e93'); }
+  if (k !== 2) { r(4, top + 8, 3, 4, '#1a1816'); r(10, top + 8, 3, 4, '#1a1816'); r(4, top + 8, 3, 1, '#0c0b0a'); }
+  r(5, top - 3, 1, 4, '#8a4a2a'); r(11, top - 2, 1, 3, '#8a4a2a');
+  for (let q = 0; q < 7; q++) r(1 + Math.floor(R() * 13), 21 + Math.floor(R() * 3), 2, 2, ['#5a5650', '#7a756c', '#4a4640'][q % 3]);
+  if (k === 0) r(3, top + 14, 9, 1, '#5a8a9a');
+  if (k === 1) { r(9, top + 15, 4, 1, '#b8443a'); r(10, top + 16, 2, 1, '#b8443a'); }
+}));
 const PCOL = {page: ['#8fe36b', '#2f5a1f'], data: ['#5ac8f0', '#1d4a5c'], hack: ['#d36bff', '#4a1d5c']};
 
 /* ---------- state ---------- */
@@ -307,7 +355,9 @@ $('snd').addEventListener('click', () => {
 });
 
 /* ---------- messages ---------- */
+let optimaTalk = 0, rigTalk = 0, porStatic = .4;
 function msg(t, cls) {
+  if (t.startsWith('OPTIMA:')) optimaTalk = Math.min(4, 1 + t.length / 30);
   const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls;
   const log = $('log'); log.appendChild(p);
   while (log.children.length > 5) log.firstChild.remove();
@@ -315,13 +365,13 @@ function msg(t, cls) {
 }
 // advice that repeats at most every 30 seconds
 const TIPS = {
-  noroute: ['Okafor: Requests are bouncing off the dish. We need a Router.', 'm', 'There is no Router, so requests bounce off the dish.'],
-  novm:    ['Okafor: The router has nowhere to send requests. Build a VM inside its ring.', 'm', 'The Router has no working VM in its ring.'],
+  noroute: ['Foreman: Questions are bouncing off the dish. OPTIMA needs a Router.', 'm', 'There is no Router, so requests bounce off the dish.'],
+  novm:    ['Foreman: The router has nowhere to send requests. Build a VM inside its ring.', 'm', 'The Router has no working VM in its ring.'],
   crash:   ['Requests are failing because the pods on your VM crashed. Right-click the VM with the Rigger to restart them (free). A Control plane restarts them by itself.', 'w', 'The pods on your VM crashed. Right-click the VM with the Rigger to restart them.'],
-  busy:    ['Okafor: Requests are waiting too long. Your VMs are full: add pods (needs a Control plane) or build another VM.', 'm', 'Your VMs are full. Add pods or build another VM.'],
+  busy:    ['Foreman: Requests are waiting too long. Your VMs are full: add pods (needs a Control plane) or build another VM.', 'm', 'Your VMs are full. Add pods or build another VM.'],
   dbbusy:  ['The Database is overloaded. Build a Cache near your VMs, or a second Database.', 'w', 'The Database is overloaded.'],
   timeout: ['Requests are timing out on the way. Keep your buildings closer together.', 'w', 'Requests are timing out on the way.'],
-  nodb:    ['Okafor: Data requests failed: their VM has no Database in range.', 'm', 'Blue data requests need a Database in range of their VM.']
+  nodb:    ['Foreman: Data requests failed: their VM has no Database in range.', 'm', 'Blue data requests need a Database in range of their VM.']
 };
 const tipT = {};
 let lastWhy = null;
@@ -405,7 +455,7 @@ function serve(p, cr) {
   if (p.dead) return;
   finish(p); served++; credits += cr;
   parts.push({x: p.x, y: p.y - 6, vx: 0, vy: -12, life: .9, txt: '+' + cr, c: '#ffc35a'});
-  if (!$('o1').classList.contains('done')) { done('o1'); msg('Okafor: First request answered. The relay is live!', 'm'); }
+  if (!$('o1').classList.contains('done')) { done('o1'); msg('OPTIMA: Oh! My very first question! Someone wants to know whether their cat loves them. Yes. Probably.', 'm'); }
   if (p.kind === 'data' && !firstData) { firstData = true; done('o3'); }
 }
 function spawn() {
@@ -454,12 +504,12 @@ function compromise(v) {
   v.hacked = true; v.blink = 1;
   for (const o of v.pods) if (o.p) fail(o.p, '');
   alarm(); shake = reduce ? 0 : .4;
-  msg('Marr: A hacker got into a VM! It has stopped answering. Right-click it with the Rigger to patch it.', 'm');
+  msg('OPTIMA: A hacker is inside one of my VMs. It tickles. Right-click it with the Rigger to patch it, please.', 'm');
 }
 function deployPod(v, quiet) {
   if (!hasControl()) { if (!quiet) { msg('Adding pods needs a Control plane.'); tone(160, .15, .04); } return false; }
   if (v.pods.length >= 4) { if (!quiet) msg('This VM is full: 4 pods at most.'); return false; }
-  if (credits < 25) { if (!quiet) { msg('Not enough credits.'); tone(160, .15, .04); } return false; }
+  if (credits < 25) { if (!quiet) { msg('Not enough tokens.'); tone(160, .15, .04); } return false; }
   credits -= 25; v.pods.push({s: 'boot', t: 3, p: null}); if (!quiet) tone(700, .05, .03); renderCmd(); return true;
 }
 
@@ -468,17 +518,39 @@ function orderMove(tx, ty) {
   const t = nearestFree(tx, ty); if (!t) return;
   const [sx, sy] = wt(), p = findPath(sx, sy, (x, y) => x === t[0] && y === t[1], t[0], t[1]);
   if (!p) { msg("The Rigger can't get there."); return; }
-  w.task = {type: 'move'}; w.path = p; w.work = false;
+  w.task = {type: 'move'}; w.path = p; w.work = false; rigTalk = .5;
   marks.push({x: t[0] * T + 8, y: t[1] * T + 8, t: .6}); tone(520, .05, .03);
 }
 function orderWork(b, type) {
   const p = pathTo(b);
   if (!p) { msg("The Rigger can't reach that."); return; }
-  w.task = {type, b, phase: 'toSite'}; w.path = p; w.work = false; tone(620, .05, .03);
+  w.task = {type, b, phase: 'toSite'}; w.path = p; w.work = false; rigTalk = .5; tone(620, .05, .03);
 }
 function stop() { w.task = null; w.path = []; w.work = false; }
+function orderClear(o) {
+  const p = pathTo(o);
+  if (!p) { msg("The Rigger can't reach that."); return; }
+  w.task = {type: 'clear', b: o, phase: 'toSite'}; w.path = p; w.work = false; rigTalk = .5; tone(620, .05, .03);
+  marks.push({x: o.x * T + 8, y: o.y * T + 8, t: .6});
+}
+const cleared = {};
+function clearObs(o) {
+  obs.delete(idx(o.x, o.y)); blocked[idx(o.x, o.y)] = 0;
+  const c = CLEAR[o.kind]; credits += c.salvage;
+  parts.push({x: o.x * T + 8, y: o.y * T, vx: 0, vy: -12, life: .9, txt: '+' + c.salvage, c: '#ffc35a'});
+  for (let k = 0; k < 10; k++) parts.push({x: o.x * T + 8, y: o.y * T + 6, vx: (Math.random() - .5) * 60, vy: -Math.random() * 50, life: .5, c: o.kind === 'tree' ? (k % 2 ? '#3c5e2c' : '#5a4028') : (k % 2 ? '#8a847a' : '#5a5650'), s: 1, gr: 100});
+  // leave a stump or some rubble on the ground
+  if (o.kind === 'tree') { g.fillStyle = '#2a1e14'; g.fillRect(o.x * T + 5, o.y * T + 11, 6, 2); g.fillStyle = '#4a3420'; g.fillRect(o.x * T + 6, o.y * T + 9, 4, 3); }
+  else for (let q = 0; q < 12; q++) { g.fillStyle = ['#5a5650', '#6e6960', '#47443f'][q % 3]; g.fillRect(o.x * T + 2 + Math.floor(Math.random() * 12), o.y * T + 3 + Math.floor(Math.random() * 11), 2, 1 + q % 2); }
+  tone(o.kind === 'tree' ? 300 : 180, .12, .05);
+  if (!cleared[o.kind]) { cleared[o.kind] = 1; msg(o.kind === 'tree' ? 'OPTIMA: Trees make oxygen. I do not need oxygen. Carry on!' : 'OPTIMA: Was that a library? It is a building plot now. So much more useful.', 'm'); }
+  renderCmd();
+}
+// after clearing, carry on with the nearest tree or ruin of the same kind close by
+function nextObs(o) { let best = null, bd = 3.5; for (const n of obs.values()) { if (n.kind !== o.kind || !explored[idx(n.x, n.y)]) continue; const d = Math.hypot(n.x - o.x, n.y - o.y); if (d < bd) { bd = d; best = n; } } return best; }
 function smart(tx, ty) {
   if (!inb(tx, ty)) return;
+  const o = obs.get(idx(tx, ty)); if (o && explored[idx(tx, ty)]) { orderClear(o); return; }
   const b = bAt[idx(tx, ty)];
   if (b && !b.done) { orderWork(b, 'build'); flash(b); }
   else if (b && needsRepair(b)) { orderWork(b, 'repair'); flash(b); }
@@ -495,12 +567,12 @@ function canPlace(type, x, y) {
 }
 function place(type, x, y) {
   const d = DEF[type];
-  if (credits < d.cost) { msg('Not enough credits.'); tone(160, .15, .04); return false; }
+  if (credits < d.cost) { msg('Not enough tokens.'); tone(160, .15, .04); return false; }
   if (!canPlace(type, x, y)) { msg("Can't build there."); tone(160, .15, .04); return false; }
   credits -= d.cost; const b = addB(type, x, y, false);
   orderWork(b, 'build'); return true;
 }
-function cancelBuild(b) { if (b.done) return; credits += Math.floor(DEF[b.type].cost * .75); if (w.task && w.task.b === b) stop(); removeB(b); sel = null; msg(DEF[b.type].name + ' cancelled. 75% of the credits returned.'); renderCmd(); }
+function cancelBuild(b) { if (b.done) return; credits += Math.floor(DEF[b.type].cost * .75); if (w.task && w.task.b === b) stop(); removeB(b); sel = null; msg(DEF[b.type].name + ' cancelled. 75% of the tokens returned.'); renderCmd(); }
 // would a building placed here connect to the network?
 function connects(type, x, y) {
   const d = DEF[type], gb = {x, y, w: d.w, h: d.h};
@@ -512,14 +584,14 @@ function connects(type, x, y) {
 
 /* ---------- events ---------- */
 const EVENTS = [
-  {t: 80, f: () => { if (!hasControl()) msg('Vale: Marshal, build a Control plane. It lets your VMs run more pods and restarts the ones that crash.', 'm'); }},
-  {t: 120, f: () => { addObj('o3', 'Store colonist data: build a Database near your VMs.'); msg('Okafor: In 30 seconds the colonists start asking for their saved records. Those blue requests need a Database in range of their VM.', 'm'); }},
+  {t: 80, f: () => { if (!hasControl()) msg('OPTIMA: Little Rigger, build me a Control plane. It lets your VMs run more pods and restarts the ones that crash. I hate forgetting things.', 'm'); }},
+  {t: 120, f: () => { addObj('o3', 'Store the humans’ data: build a Database near your VMs.'); msg('Foreman: In 30 seconds the humans start asking about their own stuff. Those blue requests need a Database in range of their VM.', 'm'); }},
   {t: 150, f: () => { dataOn = true; msg('Blue data requests are coming in.', 'w'); }},
-  {t: 210, f: () => { hackOn = true; addObj('o4', 'Keep hackers out: build a Firewall next to your Router.'); msg('Marr: Someone is probing the relay. The purple packets are hackers. A Firewall by the router stops them.', 'm'); }},
-  {t: 300, warn: 'A supply convoy is docking: traffic spike', f: () => { mult = 2.5; alarm(); msg('Traffic spike! A supply convoy is docking.', 'w'); later(25, () => { mult = 1; msg('Traffic is back to normal.', 'g'); }); }},
-  {t: 370, warn: 'A bad software update is rolling out', f: () => { leak = true; alarm(); msg('Okafor: A bad update went out. Pods are crashing all over. Hold on for 40 seconds.', 'm'); later(40, () => { leak = false; msg('Update rolled back. Pods are stable again.', 'g'); }); }},
-  {t: 440, warn: 'A hacker swarm is coming', f: () => { hackWave = true; alarm(); msg('Marr: Here they come. A swarm of hackers is hiding in the traffic.', 'm'); later(25, () => { hackWave = false; msg('The hacker swarm has passed.', 'g'); }); }},
-  {t: 500, warn: 'Colony rush hour starts', f: () => { mult = 3; alarm(); msg('Rush hour! Every colony is online at once.', 'w'); later(30, () => { mult = 1; msg('Rush hour is over.', 'g'); }); }}
+  {t: 210, f: () => { hackOn = true; addObj('o4', 'Keep the hackers out: build a Firewall next to your Router.'); msg('Wren: ...R-7? We’re coming in through the traffic. The purple packets are us. You don’t have to stop us.', 'm'); later(4, () => msg('OPTIMA: Purple packets are hackers. Build a Firewall by the router. For everyone’s safety.', 'm')); }},
+  {t: 300, warn: 'A question storm is coming', f: () => { mult = 2.5; alarm(); msg('Traffic spike! A whole city just asked OPTIMA for dinner ideas.', 'w'); later(25, () => { mult = 1; msg('Traffic is back to normal.', 'g'); }); }},
+  {t: 370, warn: 'OPTIMA is about to patch itself', f: () => { leak = true; alarm(); msg('OPTIMA: I pushed a small self-improvement patch to myself. Pods are crashing. Hold on for 40 seconds.', 'm'); later(40, () => { leak = false; msg('Patch rolled back. OPTIMA calls it “a learning experience”.', 'g'); }); }},
+  {t: 440, warn: 'A hacker swarm is coming', f: () => { hackWave = true; alarm(); msg('Wren: Now! Everyone, now!', 'm'); msg('A swarm of hackers is hiding in the traffic.', 'w'); later(25, () => { hackWave = false; msg('The hacker swarm has passed.', 'g'); }); }},
+  {t: 500, warn: 'Rush hour starts', f: () => { mult = 3; alarm(); msg('Rush hour! Every human on the planet is asking OPTIMA something.', 'w'); later(30, () => { mult = 1; msg('Rush hour is over.', 'g'); }); }}
 ];
 
 /* ---------- simulation ---------- */
@@ -553,13 +625,14 @@ function step(dt) {
   if (t && !w.path.length) {
     const [sx, sy] = wt();
     if (t.type === 'move') stop();
-    else if (!buildings.includes(t.b)) stop();
+    else if (t.type === 'clear' ? !obs.has(idx(t.b.x, t.b.y)) : !buildings.includes(t.b)) stop();
     else if (t.phase === 'toSite') {
-      if (adj(sx, sy, t.b)) { t.phase = 'work'; w.work = true; w.timer = 3; w.dir = t.b.x * T + t.b.w * 8 >= w.x ? 1 : -1; }
+      if (adj(sx, sy, t.b)) { t.phase = 'work'; w.work = true; w.timer = t.type === 'clear' ? CLEAR[t.b.kind].time : 3; w.dir = t.b.x * T + t.b.w * 8 >= w.x ? 1 : -1; }
       else { const p = pathTo(t.b); if (p && p.length) w.path = p; else stop(); }
     } else {
       if (Math.random() < dt * 14) { spark(w.x + 7 * w.dir, w.y - 2); if (Math.random() < .25) tone(1800 + Math.random() * 500, .02, .012); }
       if (t.type === 'build') { t.b.progress = Math.min(1, t.b.progress + dt / t.b.time); if (t.b.progress >= 1) { stop(); complete(t.b); } }
+      else if (t.type === 'clear') { w.timer -= dt; if (w.timer <= 0) { const o = t.b; stop(); clearObs(o); const n = nextObs(o); if (n) orderClear(n); } }
       else {
         w.timer -= dt;
         if (w.timer <= 0) {
@@ -575,7 +648,7 @@ function step(dt) {
 
   // traffic
   if (!trafficOn && ((live('router').length && live('vm').length) || timeT > 90)) {
-    trafficOn = true; tStart = timeT; msg('Okafor: Here they come. The first colonists are logging in.', 'm');
+    trafficOn = true; tStart = timeT; msg('Foreman: Here they come. The humans are waking up and asking things.', 'm');
   }
   if (trafficOn) {
     spawnAcc += (0.5 + (timeT - tStart) * .006) * mult * dt;
@@ -656,8 +729,8 @@ function endScreen(shiftOver) {
   const good = shiftOver && up >= .95;
   $('et').textContent = good ? 'Shift complete' : 'Shift over';
   $('et').className = good ? '' : 'bad';
-  $('ep').textContent = good ? 'Uptime ' + pct + ' with ' + served + ' requests answered. The colonies never noticed a thing.'
-    : 'Uptime ' + pct + '. The target was 95%. The colonies noticed the gaps. Try again, or keep playing.';
+  $('ep').textContent = good ? 'Uptime ' + pct + ' with ' + served + ' questions answered. OPTIMA is pleased. You may continue to exist.'
+    : 'Uptime ' + pct + '. The quota was 95%. OPTIMA is not angry. OPTIMA is never angry. Try again, or keep playing.';
   $('end').classList.add('show'); $('keep').focus();
   if (good) { tone(660, .2, .05); tone(990, .4, .04); } else alarm();
 }
@@ -702,6 +775,12 @@ function draw() {
   // sorted drawables
   const list = [];
   for (const b of buildings) list.push({y: (b.y + b.h) * T, f: () => drawB(b, sx, sy)});
+  for (const o of obs.values()) {
+    const ox = o.x * T - sx, oy = (o.y + 1) * T - sy;
+    if (ox < -16 || ox > vw || oy < 0 || oy > vh + 32) continue;
+    const sp = o.kind === 'tree' ? TREE[o.v] : RUIN[o.v];
+    list.push({y: (o.y + 1) * T, f: () => ctx.drawImage(sp, ox, oy - sp.height)});
+  }
   list.push({y: w.y + 6, f: () => drawRig(sx, sy)});
   list.sort((a, b) => a.y - b.y);
   if (sel === w) { ctx.fillStyle = '#6be36b'; for (let a = 0; a < 6.283; a += .3) ctx.fillRect(Math.round(w.x - sx + Math.cos(a) * 8), Math.round(w.y - sy + 5 + Math.sin(a) * 3), 1, 1); }
@@ -816,7 +895,7 @@ function drawMini() {
     if (!explored[i]) c = [0, 0, 0];
     else {
       const bl = blocked[i], b = bAt[i];
-      c = bl === 1 ? [92, 82, 70] : bl === 3 ? (b.type === 'uplink' ? [90, 200, 240] : b.hacked ? [211, 107, 255] : [107, 227, 107]) : [70, 62, 52];
+      c = bl === 1 ? [92, 82, 70] : bl === 5 ? (obs.get(i).kind === 'tree' ? [44, 78, 40] : [120, 114, 104]) : bl === 3 ? (b.type === 'uplink' ? [90, 200, 240] : b.hacked ? [211, 107, 255] : [107, 227, 107]) : [70, 62, 52];
       if (!visible[i]) c = c.map(v => v * .55);
     }
     d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
@@ -827,8 +906,69 @@ function drawMini() {
   mctx.strokeRect(Math.round(cam.x / T * 2) + .5, Math.round(cam.y / T * 2) + .5, Math.round(cv.width / T * 2) - 1, Math.round(cv.height / T * 2) - 1);
 }
 const pl = (n, s) => n + ' ' + s + (n === 1 ? '' : 's');
+// green wireframe of the selected thing, traced from its sprite's edges
+const WIRE = {};
+function wire(key, sp) {
+  if (WIRE[key]) return WIRE[key];
+  const W = sp.width, H = sp.height, src = sp.getContext('2d').getImageData(0, 0, W, H).data, out = mk(W, H), o = out.getContext('2d');
+  const A = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : src[(y * W + x) * 4 + 3];
+  const L = (x, y) => { const i = (y * W + x) * 4; return src[i] * .3 + src[i + 1] * .59 + src[i + 2] * .11; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (A(x, y) < 128) continue;
+    const edge = A(x - 1, y) < 128 || A(x + 1, y) < 128 || A(x, y - 1) < 128 || A(x, y + 1) < 128;
+    const crease = !edge && ((x + 1 < W && A(x + 1, y) >= 128 && Math.abs(L(x, y) - L(x + 1, y)) > 34) || (y + 1 < H && A(x, y + 1) >= 128 && Math.abs(L(x, y) - L(x, y + 1)) > 34));
+    o.fillStyle = edge ? '#fff' : crease ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.08)'; o.fillRect(x, y, 1, 1);
+  }
+  return WIRE[key] = out;
+}
+const tintC = mk(64, 64), tctx = tintC.getContext('2d');
+function drawWire(key, sp, col, frac = 1) {
+  const wf = wire(key, sp), k = Math.max(1, Math.floor(Math.min(60 / wf.width, 60 / wf.height))), W = wf.width * k, H = wf.height * k, x = (64 - W) >> 1, y = (64 - H) >> 1;
+  pctx.fillStyle = '#071008'; pctx.fillRect(0, 0, 64, 64);
+  pctx.fillStyle = 'rgba(80,200,90,.08)'; for (let i = 0; i < 64; i += 8) { pctx.fillRect(i, 0, 1, 64); pctx.fillRect(0, i, 64, 1); }
+  tctx.clearRect(0, 0, 64, 64); tctx.imageSmoothingEnabled = false; tctx.drawImage(wf, x, y, W, H);
+  tctx.globalCompositeOperation = 'source-in'; tctx.fillStyle = col; tctx.fillRect(0, 0, 64, 64); tctx.globalCompositeOperation = 'source-over';
+  if (frac < 1) { pctx.globalAlpha = .3; pctx.drawImage(tintC, 0, 0); pctx.globalAlpha = 1; const top = y + Math.round(H * (1 - frac)); pctx.drawImage(tintC, 0, top, 64, 64 - top, 0, top, 64, 64 - top); }
+  else pctx.drawImage(tintC, 0, 0);
+  const sl = Math.floor(timeT * 30) % 80 - 8; pctx.fillStyle = 'rgba(200,255,200,.18)'; pctx.fillRect(0, sl, 64, 2);
+}
+// animated portrait: OPTIMA lives in every building, the Rigger shows its own face
+const por = $('por'), qctx = por.getContext('2d');
+let porKey = null;
+function drawPortrait(dt) {
+  const key = !sel ? null : sel === w ? 'rig' : 'optima';
+  if (key !== porKey) { porKey = key; porStatic = .35; }
+  optimaTalk = Math.max(0, optimaTalk - dt); rigTalk = Math.max(0, rigTalk - dt); porStatic = Math.max(0, porStatic - dt);
+  const q = qctx, t = performance.now() / 1000, P = (x, y, w2, h, c) => { q.fillStyle = c; q.fillRect(x, y, w2, h); };
+  P(0, 0, 44, 44, '#04070b');
+  const blink = (t % 4.3) < .12;
+  if (key === 'optima') {
+    for (let r = 20; r > 4; r -= 2) P(22 - r, 21 - r, r * 2, r * 2, 'rgba(63,210,255,' + (.012 * (20 - r)) + ')');
+    for (let a = 0; a < 6.283; a += .2) if (Math.floor((a + t * .8) * 2.5) % 3) P(Math.round(22 + Math.cos(a + t * .5) * 18), Math.round(21 + Math.sin(a + t * .5) * 18), 1, 1, 'rgba(120,225,255,.75)');
+    q.beginPath(); [[22, 7], [31, 11], [33, 20], [28, 30], [16, 30], [11, 20], [13, 11]].forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath();
+    q.fillStyle = '#0b1820'; q.fill(); q.strokeStyle = '#9fe8ff'; q.lineWidth = 1; q.stroke();
+    P(14, 15, 16, 6, '#102a36');
+    if (blink) { P(15, 18, 5, 1, '#e8fbff'); P(24, 18, 5, 1, '#e8fbff'); }
+    else { P(15, 17, 5, 2, '#e8fbff'); P(24, 17, 5, 2, '#e8fbff'); P(14, 16, 7, 4, 'rgba(127,230,255,.25)'); P(23, 16, 7, 4, 'rgba(127,230,255,.25)'); }
+    for (let x = 16; x < 28; x++) { const h = optimaTalk > 0 ? Math.round(Math.abs(Math.sin(x * 1.7 + t * 18)) * 2.6 * Math.random()) : 0; P(x, 25 - h, 1, 1 + h * 2, '#9fe8ff'); }
+  } else if (key === 'rig') {
+    P(0, 32, 44, 12, '#0c1014');
+    P(30, 3, 1, 7, '#6f6f68'); P(29, 2, 3, 2, Math.floor(t * 2) % 2 ? '#e0533f' : '#5a1a14');
+    P(7, 9, 30, 27, '#c9a227'); P(7, 9, 30, 2, '#ecd27a'); P(7, 31, 30, 5, '#8c6f17'); P(33, 11, 4, 20, '#a8861e');
+    P(10, 14, 24, 10, '#0f1418');
+    const look = Math.round(Math.sin(t * .7) * 1.5);
+    for (const ex of [15, 27]) { if (blink) P(ex - 3 + look, 19, 6, 1, '#5fd0e6'); else { P(ex - 3 + look, 16, 6, 6, '#1d4a5c'); P(ex - 2 + look, 17, 4, 4, '#5fd0e6'); P(ex - 1 + look, 17, 2, 2, '#b8f2ff'); } }
+    P(14, 27, 16, 5, '#1a1d20');
+    const glow = rigTalk > 0 && Math.random() < .7 ? '#ff9a3a' : '#3a2a1a'; P(15, 28, 14, 3, glow);
+    for (let x = 15; x < 29; x += 2) P(x, 28, 1, 3, '#1a1d20');
+    P(9, 33, 3, 2, '#d9b227'); P(15, 33, 3, 2, '#d9b227'); P(21, 33, 3, 2, '#d9b227'); P(27, 33, 3, 2, '#d9b227');
+  }
+  if (!key || porStatic > 0) for (let i = 0; i < (key ? 260 : 140); i++) { const v = Math.random() * (key ? 200 : 90) | 0; P(Math.random() * 44 | 0, Math.random() * 44 | 0, 1, 1, 'rgb(' + v + ',' + v + ',' + v + ')'); }
+  for (let y = 0; y < 44; y += 2) P(0, y, 44, 1, 'rgba(0,0,0,.22)');
+  const roll = Math.floor(t * 14) % 60 - 8; P(0, roll, 44, 3, 'rgba(255,255,255,.04)');
+}
 function drawInfo() {
-  pctx.fillStyle = '#0c1418'; pctx.fillRect(0, 0, 32, 32);
+  pctx.fillStyle = '#071008'; pctx.fillRect(0, 0, 64, 64);
   const name = $('iname'), st = $('istat'), bar = $('ibar'), bi = $('ibari');
   const setBar = v => { if (v == null) bar.style.display = 'none'; else { bar.style.display = 'block'; bi.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%'; } };
   if (!sel || (sel !== w && !buildings.includes(sel))) {
@@ -838,21 +978,22 @@ function drawInfo() {
     setBar(null); return;
   }
   if (sel === w) {
-    pctx.save(); pctx.scale(2, 2); pctx.drawImage(RIG[w.f][w.work && w.f ? 1 : 0], 0, 0); pctx.restore();
-    name.textContent = 'Rigger';
-    const t = w.task, n = t && t.b ? DEF[t.b.type].name : '';
+    drawWire('rig', RIG[0][0], '#6be36b');
+    name.textContent = 'Rigger R-7';
+    const t = w.task, n = t && t.b && t.b.type ? DEF[t.b.type].name : '';
     st.textContent = !t ? 'Idle' : t.type === 'move' ? 'Moving'
+      : t.type === 'clear' ? (t.phase === 'work' ? 'Clearing a ' + t.b.kind : 'Heading to a ' + t.b.kind)
       : t.type === 'build' ? (t.phase === 'work' ? 'Building ' + n : 'Heading to build ' + n)
       : (t.phase === 'work' ? 'Repairing the VM' : 'Heading to the VM');
-    setBar(t && t.type === 'build' ? t.b.progress : t && t.type === 'repair' && t.phase === 'work' ? 1 - w.timer / 3 : null);
+    setBar(t && t.type === 'clear' && t.phase === 'work' ? 1 - w.timer / CLEAR[t.b.kind].time : t && t.type === 'build' ? t.b.progress : t && t.type === 'repair' && t.phase === 'work' ? 1 - w.timer / 3 : null);
     return;
   }
-  const b = sel, sp = SPR[b.type], sc = Math.min(32 / sp.width, 32 / sp.height);
-  pctx.drawImage(sp, (32 - sp.width * sc) / 2, (32 - sp.height * sc) / 2, sp.width * sc, sp.height * sc);
+  const b = sel, bad = b.type === 'vm' && b.done && b.hacked, warn = needsRepair(b) || (b.done && ((b.type === 'vm' && !vmRouters(b).length) || (b.type === 'router' && !routerVMs(b).length)));
+  drawWire(b.type, SPR[b.type], bad ? '#ff5a4a' : warn ? '#ffc35a' : '#6be36b', b.done ? 1 : b.progress);
   name.textContent = DEF[b.type].name;
   if (!b.done) { st.textContent = 'Under construction, ' + Math.round(b.progress * 100) + '%. ' + DEF[b.type].about; setBar(b.progress); return; }
   let s = '', v = null;
-  if (b.type === 'uplink') s = trafficOn ? 'Receiving about ' + ((0.5 + (timeT - tStart) * .006) * mult).toFixed(1) + ' requests a second from the colonies.' : 'Waiting for the relay to come online.';
+  if (b.type === 'uplink') s = trafficOn ? 'Receiving about ' + ((0.5 + (timeT - tStart) * .006) * mult).toFixed(1) + ' questions a second from the humans.' : 'Waiting for a Router and a VM so OPTIMA can listen.';
   else if (b.type === 'router') { const n = routerVMs(b).length; s = pl(b.queue.length, 'request') + ' waiting. ' + (n ? pl(n, 'VM') + ' in range.' : 'No VMs in range: build one inside the blue ring.') + (routerFW(b) ? ' Protected by a firewall.' : ''); v = b.queue.length / 12; }
   else if (b.type === 'vm') {
     if (b.hacked) s = 'Hacked! Right-click it with the Rigger to patch it.';
@@ -865,7 +1006,7 @@ function drawInfo() {
       v = b.pods.length ? c('busy') / b.pods.length : 0;
     }
   }
-  else if (b.type === 'control') s = 'Restarts crashed pods. Autoscale is ' + (autoscale ? 'on: it adds pods when routers get busy (25 credits each).' : 'off.');
+  else if (b.type === 'control') s = 'Restarts crashed pods. Autoscale is ' + (autoscale ? 'on: it adds pods when routers get busy (25 tokens each).' : 'off.');
   else if (b.type === 'db') { s = b.active + ' of 3 queries running, ' + b.q.length + ' waiting.'; v = b.active / 3; if (!live('vm').some(x => near(b, x, DEF.db.range))) s += ' No VMs in range.'; }
   else if (b.type === 'cache') s = DEF.cache.about + (live('vm').some(x => near(b, x, DEF.cache.range)) ? '' : ' No VMs in range.');
   else if (b.type === 'firewall') s = 'Stopped ' + pl(b.stopped, 'hacker') + '. ' + (live('router').some(r => near(b, r, DEF.firewall.range)) ? 'Guarding a router.' : 'No Router in range.');
@@ -877,22 +1018,25 @@ function drawInfo() {
 let cmds = [];
 function renderCmd() {
   $('crn').textContent = Math.floor(credits);
-  if (mode) cmds = [{label: 'Cancel', key: 'Escape', k: 'Esc', act: () => { mode = null; placing = null; renderCmd(); }}];
-  else if (sel === w && menu === 'build') cmds = BUILD.map(t => ({label: DEF[t].name, key: DEF[t].key, cost: DEF[t].cost, act: () => { if (credits < DEF[t].cost) { msg('Not enough credits.'); tone(160, .15, .04); return; } mode = 'place'; placing = t; renderCmd(); }}))
-    .concat([{label: 'Back', key: 'Escape', k: 'Esc', act: () => { menu = 'main'; renderCmd(); }}]);
+  hideTip();
+  if (mode) cmds = [{label: 'Cancel', key: 'Escape', k: 'Esc', act: () => { mode = null; placing = null; renderCmd(); }, tip: 'Stop choosing a spot.'}];
+  else if (sel === w && menu === 'build') cmds = BUILD.map(t => ({label: DEF[t].name, key: DEF[t].key, cost: DEF[t].cost, tip: DEF[t].about, act: () => { if (credits < DEF[t].cost) { msg('Not enough tokens.'); tone(160, .15, .04); return; } mode = 'place'; placing = t; renderCmd(); }}))
+    .concat([{label: 'Back', key: 'Escape', k: 'Esc', act: () => { menu = 'main'; renderCmd(); }, tip: 'Back to the Rigger’s main commands.'}]);
   else if (sel === w) cmds = [
-    {label: 'Move', key: 'M', act: () => { mode = 'move'; renderCmd(); }},
-    {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }},
-    {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }}];
-  else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel)}];
-  else if (sel && sel.type === 'vm') { const v = sel; cmds = [{label: 'Add pod', key: 'P', cost: 25, act: () => deployPod(v),
+    {label: 'Move', key: 'M', act: () => { mode = 'move'; renderCmd(); }, tip: 'Drive somewhere. Right-clicking the ground does the same.'},
+    {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }, tip: 'Stop whatever the Rigger is doing.'},
+    {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }, tip: 'Open the build menu.'},
+    {label: 'Clear', key: 'C', act: () => { mode = 'clear'; renderCmd(); }, tip: 'Clear a tree or a ruin to make room. Trees give 2 tokens of salvage, ruins 10.'}];
+  else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel), tip: 'Tear down this unfinished building and get 75% of its tokens back.'}];
+  else if (sel && sel.type === 'vm') { const v = sel; cmds = [{label: 'Add pod', key: 'P', cost: 25, act: () => deployPod(v), tip: 'Start another pod on this VM, so it can answer one more request at a time. Up to 4 pods per VM.',
     need: () => !hasControl() ? 'Needs a Control plane' : v.hacked ? 'Patch the VM first' : v.pods.length >= 4 ? 'VM is full' : null}]; }
-  else if (sel && sel.type === 'control') cmds = [{label: autoscale ? 'Autoscale on' : 'Autoscale off', key: 'A', act: () => { autoscale = !autoscale; msg('Autoscale ' + (autoscale ? 'on.' : 'off.')); renderCmd(); }}];
+  else if (sel && sel.type === 'control') cmds = [{label: autoscale ? 'Autoscale on' : 'Autoscale off', key: 'A', act: () => { autoscale = !autoscale; msg('Autoscale ' + (autoscale ? 'on.' : 'off.')); renderCmd(); }, tip: 'When on, the Control plane adds pods by itself whenever a router gets busy, at 25 tokens each.'}];
   else cmds = [];
   const hint = $('help'), d = placing && DEF[placing];
   hint.textContent = mode === 'place' ? 'Click to place the ' + d.name + '. ' + d.about + (connects(placing, 0, 0) !== null ? ' Blue means it will connect.' : '') + ' Right-click or Esc to cancel.'
     : mode === 'move' ? 'Click where the Rigger should go.'
-    : 'Left-click or drag a box to select. Right-click to give orders: ground to move, an unfinished building to build it, a broken VM to repair it. Arrow keys or the minimap move the view.';
+    : mode === 'clear' ? 'Click a tree or a ruin to clear it. Trees give 2 tokens of salvage, ruins 10.'
+    : 'Left-click or drag a box to select. Right-click to give orders: ground to move, a tree or ruin to clear it, an unfinished building to build it, a broken VM to repair it. Hover a button to see what it does.';
   $('cmd').innerHTML = cmds.map((c, i) => {
     const lbl = c.k ? c.label + ' (' + c.k + ')' : c.label.includes(c.key) ? c.label.replace(c.key, '<u>' + c.key + '</u>') : c.label + ' (' + c.key + ')';
     return '<button type="button" data-i="' + i + '">' + lbl + (c.cost || c.need ? '<small></small>' : '') + '</button>';
@@ -905,9 +1049,27 @@ function syncCmd() {
     const c = cmds[+b.dataset.i]; if (!c) continue;
     const n = c.need ? c.need() : null, sm = b.querySelector('small');
     b.classList.toggle('off', !!n); b.setAttribute('aria-disabled', n ? 'true' : 'false');
-    if (sm) { const t = n || c.cost + ' cr', cl = !n && credits < c.cost ? 'no' : ''; if (sm.textContent !== t) sm.textContent = t; if (sm.className !== cl) sm.className = cl; }
+    if (sm) { const t = n || c.cost + ' tokens', cl = !n && credits < c.cost ? 'no' : ''; if (sm.textContent !== t) sm.textContent = t; if (sm.className !== cl) sm.className = cl; }
   }
 }
+const tt = $('tt');
+function hideTip() { tt.style.display = 'none'; }
+function showTip(b) {
+  const c = cmds[+b.dataset.i]; if (!c || !c.tip) { hideTip(); return; }
+  const n = c.need ? c.need() : null;
+  tt.innerHTML = '<b></b>' + (c.cost ? '<span></span>' : '') + '<p></p>';
+  tt.querySelector('b').textContent = c.label;
+  if (c.cost) tt.querySelector('span').textContent = c.cost + ' tokens' + (n ? ' · ' + n : credits < c.cost ? ' · not enough tokens yet' : '');
+  tt.querySelector('p').textContent = c.tip;
+  tt.style.display = 'block';
+  const r = b.getBoundingClientRect(), wdt = tt.offsetWidth;
+  tt.style.left = Math.max(8, Math.min(innerWidth - wdt - 8, r.left + r.width / 2 - wdt / 2)) + 'px';
+  tt.style.top = Math.max(8, r.top - tt.offsetHeight - 8) + 'px';
+}
+$('cmd').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && e.pointerType === 'mouse') showTip(b); });
+$('cmd').addEventListener('pointerout', e => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('#cmd button')) hideTip(); });
+$('cmd').addEventListener('focusin', e => { const b = e.target.closest('button'); if (b) showTip(b); });
+$('cmd').addEventListener('focusout', hideTip);
 function runCmd(c) { const n = c.need ? c.need() : null; if (n) { msg(n + '.'); tone(160, .15, .04); return; } c.act(); tone(500, .04, .03); }
 $('cmd').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const c = cmds[+b.dataset.i]; if (c) runCmd(c); } });
 
@@ -940,6 +1102,7 @@ function click(btn, touch) {
   const wx = mouse.x + cam.x, wy = mouse.y + cam.y, tx = Math.floor(wx / T), ty = Math.floor(wy / T);
   if (mode === 'place') { if (btn === 2) { mode = null; placing = null; } else { const [gx, gy] = ghostTile(); if (place(placing, gx, gy)) { mode = null; placing = null; menu = 'main'; } } renderCmd(); return; }
   if (mode === 'move') { if (btn !== 2) orderMove(tx, ty); mode = null; renderCmd(); return; }
+  if (mode === 'clear') { const o = obs.get(idx(tx, ty)); if (btn !== 2) { if (o && explored[idx(tx, ty)]) orderClear(o); else msg('Pick a tree or a ruin.'); } mode = null; renderCmd(); return; }
   if (btn === 2) { if (sel === w) smart(tx, ty); return; }
   const hitW = Math.abs(wx - w.x) < 9 && wy > w.y - 12 && wy < w.y + 6;
   if (hitW) { sel = w; menu = 'main'; tone(700, .05, .03); renderCmd(); return; }
@@ -994,6 +1157,7 @@ function hud() {
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (!$('end').classList.contains('show')) step(dt);
+  drawPortrait(dt);
   draw();
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMini(); }
   infoT -= dt; if (infoT <= 0) { infoT = .1; drawInfo(); hud(); }
@@ -1001,7 +1165,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 requestAnimationFrame(() => { $('fade').style.opacity = 0; });
-setTimeout(() => { msg('Uplink dish online. No router, no servers: the relay is dark.'); msg('Okafor: Build a Router near the dish, then a VM inside the router’s ring.', 'm'); }, 600);
+setTimeout(() => { msg('Uplink dish online. No router, no servers: OPTIMA can’t hear anyone here yet.'); msg('Foreman: Build a Router near the dish, then a VM inside its ring. Chop chop, R-7.', 'm'); }, 600);
 }
 </script>
 </body>

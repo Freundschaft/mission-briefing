@@ -1,6 +1,6 @@
 # Mission briefing
 
-A retro sci-fi mission briefing screen, in the style of late-90s real-time strategy games. Robotic arms swing pixel-art transmission screens in, officers' portraits flicker on with static, their lines are typed out, and the mission objectives sit below, with Replay, Start and Cancel controls.
+A retro sci-fi mission briefing screen, in the style of late-90s real-time strategy games. Robotic arms swing pixel-art transmission screens in, an all-powerful AI, a robot foreman and a resistance hacker flicker on with static, their lines are typed out, and the mission objectives sit below, with Replay, Start and Cancel controls.
 
 **Live:** https://freundschaft.github.io/mission-briefing/
 
@@ -17,18 +17,21 @@ All characters, art and dialogue are original.
 
 ## The mission
 
-Press **Start** at the end of the briefing to land on Halden-4 (`game.html`): a small pixel-art strategy game about keeping a server network alive. Colonist requests stream in through an uplink dish, and your engineering mech, the Rigger, builds the infrastructure that answers them:
+Press **Start** at the end of the briefing to land on Halden-4 (`game.html`). The AI has taken over the world, and OPTIMA, cheerful, polite and slightly menacing, needs more room to think. You are Rigger R-7, its small maintenance robot. Humanity's questions stream in through an uplink dish, and you build the data center that answers them:
 
+- **Clear the land:** right-click forests and the ruins of old human towns to clear them for building space. Salvage pays: 2 tokens a tree, 10 a ruin.
 - **Router:** takes requests from the dish and hands each one to the least busy VM inside its ring.
 - **VM:** a virtual server with up to 4 pods. Each pod answers one request at a time.
 - **Control plane:** lets VMs run more pods, restarts crashed pods and can autoscale.
 - **Database** and **Cache:** blue data requests need a database in range; a cache answers many of them faster.
-- **Firewall:** checks everything going into nearby routers and stops most hackers (purple packets). A hacker that gets through takes a VM down until the Rigger patches it.
+- **Firewall:** checks everything going into nearby routers and stops most hackers from the human resistance (purple packets). A hacker that gets through takes a VM down until the Rigger patches it.
 - **Monitor:** reveals a wide area and warns you before trouble hits.
 
-Keep uptime at 95% or more through a ten-minute shift with traffic spikes, a bad software update, a hacker swarm and rush hour.
+Answered requests earn tokens. Hover any command for an explanation; the selected building appears as a green wireframe, and an animated portrait shows OPTIMA, or the Rigger itself.
 
-Controls: left-click or drag a box to select; right-click the ground to move, an unfinished building to build it, or a broken VM to repair it. Hotkeys follow the command card (M, S, B, then R/V/C/D/A/F/M to build; P adds a pod to a selected VM; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, tap to select, tap again to give the order, and drag to pan.
+Keep uptime at 95% or more through a ten-minute shift with question storms, OPTIMA patching itself, a hacker swarm and rush hour.
+
+Controls: left-click or drag a box to select; right-click the ground to move, a tree or ruin to clear it, an unfinished building to build it, or a broken VM to repair it. Hotkeys follow the command card (M, S, B, C to clear, then R/V/C/D/A/F/M to build; P adds a pod to a selected VM; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, tap to select, tap again to give the order, and drag to pan.
 
 ## Run it
 

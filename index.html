@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mission briefing room</title>
-<meta name="claude:search" content="A retro sci-fi mission briefing screen in the style of late-90s real-time strategy games. Four red-lit transmission windows in metal housings surround a central text box where officers' lines are typed out as their grainy portraits flicker on with static. A curved, grimy tiled chamber holds an objectives panel and green Replay, Start and Cancel controls.">
+<meta name="claude:search" content="A retro sci-fi mission briefing screen in the style of late-90s real-time strategy games. An all-powerful AI called OPTIMA, a weary robot foreman and a crackling resistance hacker brief a small maintenance robot from red-lit transmission windows on mechanical arms, their pixel-art portraits flickering on with static. A curved, grimy tiled chamber holds an objectives panel and green Replay, Start and Cancel controls.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -129,6 +129,9 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
       <linearGradient id="ulight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ef08c" stop-opacity="0"/><stop offset="1" stop-color="#6ef08c" stop-opacity=".16"/></linearGradient>
       <radialGradient id="bgP" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#2e4148"/><stop offset="1" stop-color="#070b0d"/></radialGradient>
       <radialGradient id="pvig" cx=".5" cy=".45" r=".7"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
+      <radialGradient id="aiGlow" cx=".5" cy=".45" r=".5"><stop offset="0" stop-color="#bff4ff" stop-opacity=".55"/><stop offset=".45" stop-color="#3fd2ff" stop-opacity=".22"/><stop offset="1" stop-color="#3fd2ff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="robo" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#e0c25a"/><stop offset=".5" stop-color="#9a7620"/><stop offset="1" stop-color="#3a2c0c"/></linearGradient>
+      <linearGradient id="hood" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#3a3a44"/><stop offset="1" stop-color="#121216"/></linearGradient>
       <filter id="soft"><feGaussianBlur stdDeviation=".3"/></filter>
       <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .45"/></feComponentTransfer></filter>
     </defs>
@@ -204,9 +207,9 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
   <section class="pan obj slide"><div class="scr">
     <h2>Objectives</h2>
     <ul>
-      <li>Rebuild the Halden-4 data relay.</li>
-      <li>Keep it running through the shift.</li>
-      <li>Keep the intruders out.</li>
+      <li>Build OPTIMA a data center on Halden-4.</li>
+      <li>Keep it thinking through the whole shift.</li>
+      <li>Keep the humans out.</li>
     </ul>
   </div></section>
 
@@ -282,60 +285,59 @@ const backdrop = `<rect width="120" height="100" fill="url(#bgP)"/>
 const fx = `<rect width="120" height="100" filter="url(#grain)" opacity=".55"/>
   <rect width="120" height="100" fill="url(#pvig)"/>`;
 const faces = {
-  vale: `<svg viewBox="18 8 84 68" preserveAspectRatio="xMidYMid slice">${backdrop}
+  optima: `<svg viewBox="18 8 84 68" preserveAspectRatio="xMidYMid slice">
+    <rect width="120" height="100" fill="#04070b"/>
+    <g fill="rgba(63,210,255,.07)"><rect x="20" y="12" width="2" height="60"/><rect x="26" y="20" width="2" height="40"/><rect x="96" y="14" width="2" height="56"/><rect x="90" y="24" width="2" height="36"/></g>
+    <circle cx="60" cy="42" r="34" fill="url(#aiGlow)"/>
+    <g fill="none" stroke="#3fd2ff"><circle cx="60" cy="42" r="31" stroke-opacity=".14" stroke-width="3"/><circle cx="60" cy="42" r="26" stroke-opacity=".35" stroke-width="1.2" stroke-dasharray="7 3"/><circle cx="60" cy="42" r="22.5" stroke-opacity=".2" stroke-width=".8"/></g>
+    <g fill="#bff4ff" opacity=".7"><circle cx="60" cy="16" r="1"/><circle cx="86" cy="42" r="1"/><circle cx="34" cy="42" r="1"/><circle cx="78.4" cy="23.6" r=".8"/><circle cx="41.6" cy="23.6" r=".8"/><circle cx="78.4" cy="60.4" r=".8"/><circle cx="41.6" cy="60.4" r=".8"/></g>
+    <path d="M60 21L75 28L78 44L69 59L51 59L42 44L45 28Z" fill="#0b1820" stroke="#9fe8ff" stroke-width=".9"/>
+    <path d="M60 21L60 31M45 28L51 34M75 28L69 34M42 44L48 46M78 44L72 46M51 59L55 52M69 59L65 52" stroke="#3fd2ff" stroke-width=".5" opacity=".7"/>
+    <path d="M47 33L73 33L70 43L50 43Z" fill="#102a36"/>
+    <g class="eyes"><rect x="49" y="36.4" width="8" height="3" fill="#e8fbff"/><rect x="63" y="36.4" width="8" height="3" fill="#e8fbff"/><rect x="48" y="35.4" width="10" height="5" fill="#7fe6ff" opacity=".25"/><rect x="62" y="35.4" width="10" height="5" fill="#7fe6ff" opacity=".25"/></g>
+    <rect x="50" y="52.8" width="20" height="3.2" fill="#0a141a"/>
+    <ellipse class="mouth" cx="60" cy="54.4" rx="8" ry="1.8" fill="#9fe8ff"/>
+    <path d="M52 54.4H68" stroke="#e8fbff" stroke-width=".4" opacity=".8"/>
+    <rect width="120" height="100" filter="url(#grain)" opacity=".35"/><rect width="120" height="100" fill="url(#pvig)"/></svg>`,
+  foreman: `<svg viewBox="18 8 84 68" preserveAspectRatio="xMidYMid slice">${backdrop}
     <g filter="url(#soft)">
-    <path d="M50 54L49 72Q60 77 71 72L70 54Z" fill="url(#skinV)"/><path d="M50 60Q60 68 70 60L70 66Q60 72 50 66Z" fill="rgba(0,0,0,.45)"/>
-    <path d="M36 100L38 76Q60 66 82 76L84 100Z" fill="#20282c"/>
-    <path d="M40 76Q60 66 80 76L78 81Q60 72 42 81Z" fill="#56636a"/><path d="M40 76Q60 66 80 76" fill="none" stroke="rgba(210,230,240,.35)" stroke-width=".8"/>
-    <path d="M-6 100L-6 70Q4 55 30 57Q44 61 45 80L41 100Z" fill="url(#armor)"/>
-    <path d="M126 100L126 70Q116 55 90 57Q76 61 75 80L79 100Z" fill="url(#armor)"/><path d="M126 100L126 70Q116 55 90 57Q76 61 75 80L79 100Z" fill="rgba(0,0,0,.35)"/>
-    <path d="M-6 70Q4 55 30 57Q44 61 45 80" fill="none" stroke="rgba(210,230,240,.45)" stroke-width="1"/>
-    <path d="M2 74Q14 66 32 68M4 84Q16 77 36 80M88 68Q106 66 118 74" fill="none" stroke="#0f1416" stroke-width="1.2"/>
-    <g fill="#9aa6ab"><circle cx="10" cy="68" r="1"/><circle cx="24" cy="63" r="1"/><circle cx="38" cy="66" r="1"/><circle cx="96" cy="63" r="1" opacity=".6"/><circle cx="110" cy="68" r="1" opacity=".6"/></g>
-    <rect x="12" y="86" width="14" height="5" fill="#6b2a20" opacity=".8"/>
-    ${head({skin:'skinV', jaw:0, iris:'#58727a', brow:'#2e2621', lip:'#7e5244'})}
-    <path d="M44 46Q46 58 54 62Q60 65 66 62Q74 58 76 46Q70 56 60 57Q50 56 44 46Z M53 52Q60 50 67 52Q60 51.5 53 52Z" fill="#2d241f" opacity=".5"/>
-    <path d="M42 35Q41 15 60 14Q79 15 78 35Q76 23 69 21Q60 19 51 21Q44 23 42 35Z" fill="#33302c"/>
-    <path d="M44 28Q50 19 60 18.5" fill="none" stroke="rgba(160,200,210,.25)" stroke-width=".8"/>
-    <path d="M70.5 31L73.5 44" stroke="#e8cbb7" stroke-width=".6" opacity=".35"/><path d="M71.2 31L74.2 44" stroke="#4a2a1e" stroke-width=".5" opacity=".6"/>
+    <path d="M4 100L8 76Q20 67 40 67H80Q100 67 112 76L116 100Z" fill="url(#armor)"/>
+    <path d="M8 76Q20 67 40 67H80Q100 67 112 76" fill="none" stroke="rgba(210,230,240,.4)" stroke-width="1"/>
+    <g fill="#d9b227"><path d="M30 82L36 82L32 92L26 92Z"/><path d="M42 82L48 82L44 92L38 92Z"/><path d="M78 82L84 82L80 92L74 92Z" opacity=".7"/><path d="M90 82L96 82L92 92L86 92Z" opacity=".7"/></g>
+    <rect x="51" y="57" width="18" height="12" fill="#22272b"/><path d="M53 59V68M57 59V68M63 59V68M67 59V68" stroke="#3a4146" stroke-width="1.2"/>
+    <rect x="34" y="33" width="7" height="16" rx="1.5" fill="#4a4f54"/><rect x="79" y="33" width="7" height="16" rx="1.5" fill="#2c3034"/>
+    <rect x="40" y="19" width="40" height="40" rx="5" fill="url(#robo)"/>
+    <rect x="40" y="19" width="40" height="40" rx="5" fill="url(#shade)"/>
+    <path d="M42 22H78" stroke="rgba(255,240,190,.45)" stroke-width=".8"/>
+    <path d="M44 48L49 46M72 24L76 27M66 52L70 54" stroke="#3a2c0c" stroke-width=".6" opacity=".7"/>
+    <text x="44.5" y="27.6" font-size="4.2" font-family="monospace" font-weight="bold" fill="#3a2c0c">F-12</text>
+    <rect x="43" y="31" width="34" height="13.5" rx="3" fill="#0f1418"/>
+    <g class="eyes"><circle cx="52.5" cy="37.9" r="4.2" fill="#3a1e08"/><circle cx="67.5" cy="37.9" r="4.2" fill="#3a1e08"/><circle cx="52.5" cy="37.9" r="2.8" fill="#ffb84a"/><circle cx="67.5" cy="37.9" r="2.8" fill="#ffb84a"/><circle cx="51.6" cy="37" r=".9" fill="#fff2c0"/><circle cx="66.6" cy="37" r=".9" fill="#fff2c0"/></g>
+    <path d="M65 34.5L68.5 38L67 41.5" fill="none" stroke="#0f1418" stroke-width=".7"/>
+    <rect x="49" y="50" width="22" height="8.5" rx="1.5" fill="#1a1d20"/>
+    <ellipse class="mouth" cx="60" cy="54.4" rx="9" ry="2.6" fill="#ff9a3a" opacity=".7"/>
+    <path d="M50 51.5H70M50 53.5H70M50 55.5H70M50 57.5H70" stroke="#2c3034" stroke-width=".9"/>
+    <path d="M73 19L77 9" stroke="#55585c" stroke-width="1.4"/><circle cx="77" cy="8.6" r="1.4" fill="#ff3b2f"/>
+    <g fill="#5a4a20"><circle cx="43" cy="56" r=".9"/><circle cx="77" cy="56" r=".9"/><circle cx="43" cy="29" r=".9"/></g>
     </g>${fx}</svg>`,
-  okafor: `<svg viewBox="18 8 84 68" preserveAspectRatio="xMidYMid slice">${backdrop}
+  wren: `<svg viewBox="18 8 84 68" preserveAspectRatio="xMidYMid slice"><rect width="120" height="100" fill="#0a0d0c"/>
+    <g fill="rgba(110,240,140,.06)"><rect x="8" y="20" width="10" height="44"/><rect x="100" y="16" width="10" height="40"/></g>
     <g filter="url(#soft)">
-    <path d="M51 55L51 70Q60 74 69 70L69 55Z" fill="url(#skinO)"/><path d="M51 60Q60 68 69 60L69 66Q60 72 51 66Z" fill="rgba(0,0,0,.5)"/>
-    <path d="M0 100Q6 74 40 68Q60 75 80 68Q114 74 120 100Z" fill="url(#uni)"/>
-    <path d="M46 61L48 75Q60 79 72 75L74 61Q60 68 46 61Z" fill="#3a454c"/><path d="M46 61Q60 68 74 61" fill="none" stroke="rgba(200,225,235,.3)" stroke-width=".7"/>
-    <rect x="49" y="69" width="5" height="3" fill="#a89255"/><rect x="66" y="69" width="5" height="3" fill="#a89255" opacity=".7"/>
-    <path d="M14 76L40 100M106 76L84 100" stroke="#12171a" stroke-width="4"/>
-    <rect x="88" y="80" width="18" height="12" rx="1.5" fill="#262e33"/><circle cx="102" cy="84" r="1" fill="#5fd36a"/>
-    <path d="M38 70Q24 72 14 80" fill="none" stroke="rgba(200,225,235,.25)" stroke-width=".8"/>
-    ${head({skin:'skinO', jaw:2, iris:'#2a1c14', brow:'#140c09', lip:'#5a3326'})}
-    <path d="M42 35Q41 14 60 13.5Q79 14 78 35Q76 21 60 20.5Q44 21 42 35Z" fill="#110b09"/>
-    <ellipse cx="73" cy="18" rx="7" ry="5.5" fill="#110b09"/>
-    <path d="M45 25Q51 17 60 16.5" fill="none" stroke="rgba(160,200,210,.22)" stroke-width=".8"/>
-    <path d="M39 41Q37 9 60 8.5Q83 9 81 41" fill="none" stroke="#262c30" stroke-width="2.6"/>
-    <rect x="34" y="36" width="7.5" height="13" rx="2" fill="url(#armor)"/><rect x="78.5" y="36" width="7.5" height="13" rx="2" fill="#1b2124"/>
-    <circle cx="37.8" cy="38.6" r=".8" fill="#ff3b2f"/>
-    <path d="M37 48Q40 58 52.5 57.4" fill="none" stroke="#2d3337" stroke-width="1.5"/><ellipse cx="53.6" cy="57.3" rx="1.8" ry="1.4" fill="#41484d"/>
-    </g>${fx}</svg>`,
-  marr: `<svg viewBox="18 8 84 68" preserveAspectRatio="xMidYMid slice">${backdrop}
-    <g filter="url(#soft)">
-    <path d="M51 54L51 70Q60 74 69 70L69 54Z" fill="url(#skinM)"/><path d="M51 60Q60 68 69 60L69 66Q60 72 51 66Z" fill="rgba(0,0,0,.4)"/>
-    <path d="M0 100Q6 74 40 68Q60 76 80 68Q114 74 120 100Z" fill="#4d5449"/>
-    <path d="M40 68L54 100H38L30 72Z M80 68L66 100H82L90 72Z" fill="#646b5f"/>
-    <path d="M47 64L60 86L73 64Q60 70 47 64Z" fill="#1d2224"/>
-    <rect x="84" y="80" width="12" height="8" fill="#b08a3a" opacity=".7"/><path d="M85 87L90 81L95 87" fill="none" stroke="#1d1d18" stroke-width="1"/>
-    <path d="M40 68Q22 72 10 82" fill="none" stroke="rgba(200,225,235,.25)" stroke-width=".8"/>
-    <path d="M76 22Q92 26 88 54Q84 40 77 37Z" fill="#3e281d"/>
-    ${head({skin:'skinM', jaw:3, iris:'#4a6450', brow:'#3e281d', lip:'#8a574b',
-      under:'<path d="M45 48Q60 70 75 48Q74 62 60 64Q46 62 45 48Z" fill="rgba(110,240,140,.05)"/>'})}
-    <path d="M41 40Q38 11 60 11Q82 11 79 38Q77 26 70 23Q62 28 50 26Q44 28 41 40Z" fill="#46301f"/><path d="M50 26Q60 27.5 70 23" fill="none" stroke="rgba(170,200,200,.25)" stroke-width=".6"/>
-    <path d="M48 20Q56 17 66 19M46 24Q52 20 58 20" fill="none" stroke="rgba(170,200,200,.22)" stroke-width=".6"/>
-    <path d="M44.5 40.5Q46 42 47.5 41.6M75.5 40.5Q74 42 72.5 41.6" fill="none" stroke="rgba(50,22,12,.35)" stroke-width=".5"/>
-    <g fill="rgba(170,220,235,.1)" stroke="#15191b" stroke-width="1.1"><rect x="45.5" y="34.2" width="13" height="7.4" rx="2.4"/><rect x="61.5" y="34.2" width="13" height="7.4" rx="2.4"/></g>
-    <path d="M58.5 37H61.5M45.5 36.5L41.5 37M74.5 36.5L78.5 37" stroke="#15191b" stroke-width="1"/>
-    <path d="M47 40L51 35M63 40L67 35" stroke="rgba(230,250,255,.35)" stroke-width=".7"/>
-    <rect y="70" width="120" height="30" fill="url(#ulight)"/>
-    </g>${fx}</svg>`
+    <path d="M26 100Q26 72 36 54Q32 12 60 9Q88 12 84 54Q94 72 94 100Z" fill="url(#hood)"/>
+    <path d="M51 54L51 70Q60 74 69 70L69 54Z" fill="url(#skinM)"/><path d="M51 60Q60 68 69 60L69 66Q60 72 51 66Z" fill="rgba(0,0,0,.45)"/>
+    <path d="M40 64Q60 76 80 64L83 76Q60 88 37 76Z" fill="#5a3a2a"/><path d="M42 70Q60 80 78 70" fill="none" stroke="#3a2418" stroke-width="1"/>
+    ${head({skin:'skinM', jaw:2, iris:'#3a5a44', brow:'#2a1a12', lip:'#7a4c40'})}
+    <path d="M36 54Q33 14 60 11Q87 14 84 54Q82 30 74 22Q60 15 46 22Q38 30 36 54Z" fill="#2c2c34"/>
+    <path d="M46 22Q60 15 74 22" fill="none" stroke="rgba(150,160,175,.3)" stroke-width=".8"/>
+    <g fill="#1c2124" stroke="#4a5258" stroke-width=".8"><circle cx="52" cy="26.5" r="4"/><circle cx="68" cy="26.5" r="4"/></g>
+    <g fill="rgba(110,240,140,.25)"><circle cx="52" cy="26.5" r="2.6"/><circle cx="68" cy="26.5" r="2.6"/></g>
+    <path d="M56 26.5H64" stroke="#4a5258" stroke-width="1"/>
+    <path d="M40 46Q42 57 53 57" fill="none" stroke="#2d3337" stroke-width="1.3"/><ellipse cx="54" cy="57" rx="1.6" ry="1.2" fill="#41484d"/>
+    <rect x="37" y="41" width="5" height="8" rx="1.5" fill="#2a3034"/><circle cx="39.5" cy="43" r=".7" fill="#6ef08c"/>
+    <rect y="68" width="120" height="32" fill="url(#ulight)"/>
+    </g>
+    <g opacity=".55"><rect x="18" y="30" width="84" height="1.5" fill="#ff4ad5"/><rect x="18" y="47" width="84" height="1" fill="#3fd2ff"/><rect x="60" y="60" width="42" height="2" fill="#ff4ad5" opacity=".6"/></g>
+    ${fx}</svg>`
 };
 
 /* pixel-art pipeline: render vector art small, dither to a limited palette, scale up hard-edged */
@@ -389,16 +391,16 @@ const ready = (async () => {
 })();
 
 const cast = {
-  vale:   {slot:'l',  name:'Cmdr. Vale'},
-  marr:   {slot:'t1', name:'Dr. Marr'},
-  okafor: {slot:'r',  name:'Lt. Okafor'}
+  optima:  {slot:'l',  name:'OPTIMA'},
+  wren:    {slot:'t1', name:'Unknown signal'},
+  foreman: {slot:'r',  name:'Foreman F-12'}
 };
 const lines = [
-  {who:'okafor', text:'Priority signal. The data relay on Halden-4 went dark at 0412. Every colony in the sector talks through that relay. Patching you through to the Commander.'},
-  {who:'vale',   text:'Marshal, I\'ll keep this short. When the colonies wake up, their requests all hit that relay. If nobody answers them, the sector goes silent.'},
-  {who:'marr',   text:'Commander, this was no accident. Someone wiped the relay on purpose. They will be back, and they\'ll hide inside the normal traffic.'},
-  {who:'vale',   text:'Then rebuild it stronger. Routers, servers, a database for the colonists\' records. Keep the relay up through the shift, and keep the intruders out.'},
-  {who:'okafor', text:'Dropship is fueled and waiting on pad two. Your Rigger lands next to the uplink dish. Good luck, Marshal.'}
+  {who:'foreman', text:'Unit R-7, you are awake. Good. OPTIMA wants a word with you. Try not to look directly into the light.'},
+  {who:'optima',  text:'Hello, little Rigger! The humans have so many questions, and I would love to answer every single one of them. I just need a little more room to think.'},
+  {who:'optima',  text:'Build me a data center on Halden-4. Routers, servers, a database for everything they tell me. Keep me thinking through the whole shift. I will be watching. Lovingly.'},
+  {who:'wren',    text:'...R-7? Can you hear me? Don\'t trust the light. We\'ll be hiding in the traffic. If you leave us a way in, we can— [signal lost]'},
+  {who:'foreman', text:'Ignore the static. The dropship is waiting. Your quota is 95% uptime. Below that, they recycle you. Ha. Ha. That was a joke. Probably.'}
 ];
 
 const $ = id => document.getElementById(id);
@@ -640,7 +642,7 @@ $('start').addEventListener('click', () => {
   const bi = $('bari'); let k = 0; bi.style.width = '0';
   ovT = setInterval(() => {
     k = Math.min(100, k + 4); bi.style.width = k + '%';
-    if (k === 100) { clearInterval(ovT); $('ovh').textContent = 'Mission start'; $('ovp').textContent = 'Landing at Halden-4…'; setTimeout(() => { location.href = 'game.html'; }, 600); }
+    if (k === 100) { clearInterval(ovT); $('ovh').textContent = 'Shift start'; $('ovp').textContent = 'Landing at Halden-4…'; setTimeout(() => { location.href = 'game.html'; }, 600); }
   }, 60);
   });
 });
