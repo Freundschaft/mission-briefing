@@ -669,6 +669,9 @@ function step(dt) {
       let best = null, bf = 0;
       for (const v of vms) { const f = v.pods.filter(o => o.s === 'idle').length; if (f > bf) { bf = f; best = v; } }
       if (!best) break;
+      // a request too old to be answered in time is dropped now, instead of keeping a pod busy for nothing
+      const [ax, ay] = ctr(r), [bx, by] = ctr(best), need = Math.hypot(bx - ax, by - ay) / SPEED_P + (r.queue[0].kind === 'data' ? 3 : 1.2);
+      if (timeT - r.queue[0].born + need > TIMEOUT) { fail(r.queue.shift(), 'busy'); continue; }
       const p = r.queue.shift(), pod = best.pods.find(o => o.s === 'idle');
       pod.s = 'busy'; pod.p = p; p.pod = pod; p.vm = best; p.at = null; r.blink = .2;
       go(p, best, () => atVM(p));
