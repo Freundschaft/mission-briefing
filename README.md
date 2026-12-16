@@ -30,6 +30,8 @@ Press **Start** at the end of the briefing to land on Halden-4 (`game.html`). Th
 
 Answered requests earn tokens. Hover any command for an explanation; the selected building appears as a green wireframe, and an animated portrait shows OPTIMA, or the Rigger itself.
 
+Switch the sound on for the soundtrack: original music synthesised live in the browser (`music.js`), quiet and ominous in the briefing, building up in the game when traffic storms, hacker swarms and rush hour hit.
+
 Keep uptime at 95% or more through a ten-minute shift with question storms, OPTIMA patching itself, a hacker swarm and rush hour.
 
 Controls: left-click or drag a box to select; right-click the ground to move, a tree or ruin to clear it, an unfinished building to build it, or a broken VM to repair it. Hotkeys follow the command card (M, S, B, C to clear, then R/V/C/D/A/F/M to build; P adds a pod to a selected VM; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, tap to select, tap again to give the order, and drag to pan.

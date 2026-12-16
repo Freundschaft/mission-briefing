@@ -217,6 +217,7 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
 </main>
 
 <script src="portraits.js"></script>
+<script src="music.js"></script>
 <script>
 {
 /* curved tile wall */
@@ -308,6 +309,8 @@ $('snd').addEventListener('click', () => {
   soundOn = !soundOn && !!ac;
   $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
   $('snd').setAttribute('aria-pressed', soundOn);
+  if (soundOn) MUSIC.start(ac, 'briefing'); else MUSIC.stop();
+  try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); } catch (e) {}
 });
 
 /* static burst on a portrait */
