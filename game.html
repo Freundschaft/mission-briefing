@@ -46,13 +46,14 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #istat{margin:0;color:#b8c8d6;font-size:21px}
 #ibar{height:10px;border:1px solid #6b2a22;background:#120d0b;margin-top:8px;max-width:220px;display:none}
 #ibar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4f8f2c,#a6d86c)}
-#cmd{display:grid;grid-template-columns:repeat(3,84px);grid-auto-rows:66px;gap:6px;padding:8px;align-content:start}
+#cmd{display:grid;grid-template-columns:repeat(3,84px);grid-auto-rows:72px;gap:6px;padding:8px;align-content:start}
 #cmd button{font:600 14px/1.05 "Pixelify Sans",sans-serif;color:var(--grn);background:linear-gradient(#2b1a16,#140c0a);border:2px solid #6b2a22;border-radius:4px;cursor:pointer;padding:2px;text-shadow:0 0 6px rgba(140,230,80,.45)}
 #cmd button:hover:not(.off){border-color:var(--red);color:#d6ff9f}
 #cmd button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #cmd button img{height:40px;width:auto;max-width:72px;image-rendering:pixelated;filter:drop-shadow(0 0 3px rgba(140,230,80,.35))}
 #cmd button .hk{position:absolute;top:2px;left:4px;font:15px VT323,monospace;color:#ddd6c8;text-shadow:none}
-#cmd button .nm{font-size:12px;margin-top:2px}
+#cmd button .nm{font-size:12px;margin-top:2px;white-space:nowrap}
+#cmd button img:has(~small){height:30px}
 #cmd button.off img{filter:grayscale(1) brightness(.55)}
 #cmd button u{text-decoration:underline}
 #cmd button small{display:block;font:15px/1 VT323,monospace;color:#ffc35a;margin-top:2px;text-shadow:none}
@@ -1051,7 +1052,7 @@ function renderCmd() {
     if (!c.icon) return '<button type="button" data-i="' + i + '">' + lbl + (c.cost || c.need ? '<small></small>' : '') + '</button>';
     const name = c.label.replace(/&/g, '&amp;');
     return '<button type="button" data-i="' + i + '" aria-label="' + name + (c.k ? '' : ' (' + c.key + ')') + '"><span class="hk" aria-hidden="true">' + (c.k || c.key) + '</span><img alt="" src="' + icon(c.icon) + '">'
-      + (c.cost || c.need ? '<small></small>' : '<span class="nm" aria-hidden="true">' + name + '</span>') + '</button>';
+      + '<span class="nm" aria-hidden="true">' + name + '</span>' + (c.cost || c.need ? '<small></small>' : '') + '</button>';
   }).join('');
   syncCmd();
 }
