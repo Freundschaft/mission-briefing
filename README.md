@@ -23,7 +23,7 @@ Press **Start** at the end of the briefing to land on Halden-4 (`game.html`), a 
 - **Build:** a **Generator** (75 ore) restores power when it's built close to the refinery; the preview turns blue when it will. A **Sensor mast** (50) reveals a wide area, and an **Ore depot** (100) is a closer drop-off point.
 - **Explore:** the fog of war hides the source of the tremors, which shake the ground every 19 seconds.
 
-Controls: left-click selects, click the ground or right-click to move, click ore to mine. Hotkeys follow the command card (M, S, G, B, then G/S/D to build; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, drag to pan.
+Controls: left-click or drag a box to select, click the ground or right-click to move, click ore to mine. Hotkeys follow the command card (M, S, G, B, then G/S/D to build; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, drag to pan.
 
 ## Run it
 

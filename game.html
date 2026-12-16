@@ -92,7 +92,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
       <div><p id="iname">Nothing selected</p><p id="istat"></p><div id="ibar"><i id="ibari"></i></div></div>
     </div>
     <div class="scr" id="cmd"></div>
-    <p id="help">Click the Rigger to select it. Click ore to mine, click the ground or right-click to move. Arrow keys or the minimap move the view.</p>
+    <p id="help">Click or drag a box to select. Click ore to mine, click the ground or right-click to move. Arrow keys or the minimap move the view.</p>
   </div>
 </div>
 <div class="ov" id="win"><div class="plate">
@@ -540,6 +540,11 @@ function draw() {
   for (const m of marks) { const r = Math.round(m.t * 8) + 1; ctx.fillStyle = '#6be36b'; ctx.fillRect(m.x - sx - r, m.y - sy, r * 2 + 1, 1); ctx.fillRect(m.x - sx, m.y - sy - r, 1, r * 2 + 1); }
   // fog (soft edges)
   ctx.imageSmoothingEnabled = true; ctx.drawImage(fogC, -sx, -sy, WW, WH); ctx.imageSmoothingEnabled = false;
+  // selection box
+  if (down && down.box) {
+    const [x0, y0, x1, y1] = boxRect(down), X = Math.round(x0 - sx), Y = Math.round(y0 - sy), W = Math.max(1, Math.round(x1 - x0)), H = Math.max(1, Math.round(y1 - y0));
+    ctx.fillStyle = '#6be36b'; ctx.fillRect(X, Y, W, 1); ctx.fillRect(X, Y + H - 1, W, 1); ctx.fillRect(X, Y, 1, H); ctx.fillRect(X + W - 1, Y, 1, H);
+  }
   // placement ghost
   if (mode === 'place' && mouse.in) {
     const d = DEF[placing], [gx, gy] = ghostTile(), ok = canPlace(placing, gx, gy) && oreN >= d.cost;
@@ -629,7 +634,7 @@ function renderCmd() {
   const hint = $('help');
   hint.textContent = mode === 'place' ? 'Click to place the ' + DEF[placing].name + '. Right-click or Esc to cancel.' + (placing === 'generator' && !refinery.powered ? ' Blue means it will power the refinery.' : '')
     : mode === 'move' ? 'Click where the Rigger should go.' : mode === 'gather' ? 'Click an ore deposit.'
-    : 'Click the Rigger to select it. Click ore to mine, click the ground or right-click to move. Arrow keys or the minimap move the view.';
+    : 'Click or drag a box to select. Click ore to mine, click the ground or right-click to move. Arrow keys or the minimap move the view.';
   $('cmd').innerHTML = cmds.map((c, i) => {
     const lbl = c.k ? c.label + ' (' + c.k + ')' : c.label.replace(c.key, '<u>' + c.key + '</u>');
     const cost = c.cost ? '<small class="' + (oreN < c.cost ? 'no' : '') + '">' + c.cost + ' ore</small>' : '';
@@ -646,14 +651,24 @@ cv.addEventListener('pointerenter', e => { mouse.in = true; mouse.touch = e.poin
 cv.addEventListener('pointerleave', () => { mouse.in = false; });
 cv.addEventListener('pointermove', e => {
   [mouse.x, mouse.y] = toInternal(e, cv); mouse.in = true; mouse.touch = e.pointerType !== 'mouse';
+  if (down && !down.touch && down.btn === 0 && !mode && (down.box || Math.hypot(mouse.x + cam.x - down.wx, mouse.y + cam.y - down.wy) > 4)) down.box = true;
   if (down && down.touch) { const dx = e.clientX - down.cx, dy = e.clientY - down.cy; if (down.pan || Math.hypot(dx, dy) > 10) { down.pan = true; cam.x = down.camx - dx * cv.width / cv.clientWidth; cam.y = down.camy - dy * cv.height / cv.clientHeight; clampCam(); } }
 });
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); [mouse.x, mouse.y] = toInternal(e, cv);
-  down = {btn: e.button, cx: e.clientX, cy: e.clientY, camx: cam.x, camy: cam.y, touch: e.pointerType !== 'mouse', pan: false};
+  down = {btn: e.button, cx: e.clientX, cy: e.clientY, camx: cam.x, camy: cam.y, wx: mouse.x + cam.x, wy: mouse.y + cam.y, touch: e.pointerType !== 'mouse', pan: false, box: false};
   cv.setPointerCapture(e.pointerId);
 });
-cv.addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; if (!d.pan) click(d.btn); });
+cv.addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; if (d.box) boxSelect(d); else if (!d.pan) click(d.btn); });
+cv.addEventListener('pointercancel', () => { down = null; });
+// drag a rectangle to select: the Rigger wins over buildings, an empty box clears the selection
+function boxRect(d) { const ex = mouse.x + cam.x, ey = mouse.y + cam.y; return [Math.min(d.wx, ex), Math.min(d.wy, ey), Math.max(d.wx, ex), Math.max(d.wy, ey)]; }
+function boxSelect(d) {
+  const [x0, y0, x1, y1] = boxRect(d);
+  if (w.x + 6 > x0 && w.x - 6 < x1 && w.y + 5 > y0 && w.y - 10 < y1) { sel = w; menu = 'main'; tone(700, .05, .03); }
+  else { const b = buildings.find(b => explored[idx(b.x, b.y)] && b.x * T < x1 && (b.x + b.w) * T > x0 && b.y * T < y1 && (b.y + b.h) * T > y0); sel = b || null; menu = 'main'; }
+  renderCmd();
+}
 function click(btn) {
   const wx = mouse.x + cam.x, wy = mouse.y + cam.y, tx = Math.floor(wx / T), ty = Math.floor(wy / T);
   if (mode === 'place') { if (btn === 2) { mode = null; placing = null; } else { const [gx, gy] = ghostTile(); if (place(placing, gx, gy)) { mode = null; placing = null; menu = 'main'; } } renderCmd(); return; }
