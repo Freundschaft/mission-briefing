@@ -70,7 +70,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 <body>
 <div id="app">
   <div id="view">
-    <canvas id="cv" aria-label="Game map. Click to select, click ground or right-click to move, click ore to mine."></canvas>
+    <canvas id="cv" aria-label="Game map. Left-click or drag to select, right-click to move or mine."></canvas>
     <div id="obj" class="plate">
       <h2>Objectives</h2>
       <ul>
@@ -92,7 +92,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
       <div><p id="iname">Nothing selected</p><p id="istat"></p><div id="ibar"><i id="ibari"></i></div></div>
     </div>
     <div class="scr" id="cmd"></div>
-    <p id="help">Click or drag a box to select. Click ore to mine, click the ground or right-click to move. Arrow keys or the minimap move the view.</p>
+    <p id="help">Left-click or drag a box to select. Right-click to give orders: ground to move, ore to mine, an unfinished building to resume it. Arrow keys or the minimap move the view.</p>
   </div>
 </div>
 <div class="ov" id="win"><div class="plate">
@@ -634,7 +634,7 @@ function renderCmd() {
   const hint = $('help');
   hint.textContent = mode === 'place' ? 'Click to place the ' + DEF[placing].name + '. Right-click or Esc to cancel.' + (placing === 'generator' && !refinery.powered ? ' Blue means it will power the refinery.' : '')
     : mode === 'move' ? 'Click where the Rigger should go.' : mode === 'gather' ? 'Click an ore deposit.'
-    : 'Click or drag a box to select. Click ore to mine, click the ground or right-click to move. Arrow keys or the minimap move the view.';
+    : 'Left-click or drag a box to select. Right-click to give orders: ground to move, ore to mine, an unfinished building to resume it. Arrow keys or the minimap move the view.';
   $('cmd').innerHTML = cmds.map((c, i) => {
     const lbl = c.k ? c.label + ' (' + c.k + ')' : c.label.replace(c.key, '<u>' + c.key + '</u>');
     const cost = c.cost ? '<small class="' + (oreN < c.cost ? 'no' : '') + '">' + c.cost + ' ore</small>' : '';
@@ -659,7 +659,7 @@ cv.addEventListener('pointerdown', e => {
   down = {btn: e.button, cx: e.clientX, cy: e.clientY, camx: cam.x, camy: cam.y, wx: mouse.x + cam.x, wy: mouse.y + cam.y, touch: e.pointerType !== 'mouse', pan: false, box: false};
   cv.setPointerCapture(e.pointerId);
 });
-cv.addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; if (d.box) boxSelect(d); else if (!d.pan) click(d.btn); });
+cv.addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; if (d.box) boxSelect(d); else if (!d.pan) click(d.btn, d.touch); });
 cv.addEventListener('pointercancel', () => { down = null; });
 // drag a rectangle to select: the Rigger wins over buildings, an empty box clears the selection
 function boxRect(d) { const ex = mouse.x + cam.x, ey = mouse.y + cam.y; return [Math.min(d.wx, ex), Math.min(d.wy, ey), Math.max(d.wx, ex), Math.max(d.wy, ey)]; }
@@ -669,7 +669,7 @@ function boxSelect(d) {
   else { const b = buildings.find(b => explored[idx(b.x, b.y)] && b.x * T < x1 && (b.x + b.w) * T > x0 && b.y * T < y1 && (b.y + b.h) * T > y0); sel = b || null; menu = 'main'; }
   renderCmd();
 }
-function click(btn) {
+function click(btn, touch) {
   const wx = mouse.x + cam.x, wy = mouse.y + cam.y, tx = Math.floor(wx / T), ty = Math.floor(wy / T);
   if (mode === 'place') { if (btn === 2) { mode = null; placing = null; } else { const [gx, gy] = ghostTile(); if (place(placing, gx, gy)) { mode = null; placing = null; menu = 'main'; } } renderCmd(); return; }
   if (mode === 'move') { if (btn !== 2) orderMove(tx, ty); mode = null; renderCmd(); return; }
@@ -678,9 +678,11 @@ function click(btn) {
   const hitW = Math.abs(wx - w.x) < 9 && wy > w.y - 12 && wy < w.y + 6;
   if (hitW) { sel = w; menu = 'main'; tone(700, .05, .03); renderCmd(); return; }
   const b = inb(tx, ty) && bAt[idx(tx, ty)];
-  if (b && !(sel === w && !b.done)) { sel = b; renderCmd(); return; }
-  if (sel === w) smart(tx, ty);
-  else if (b) { sel = b; renderCmd(); }
+  if (b && !(touch && sel === w && !b.done)) { sel = b; renderCmd(); return; }
+  if (b) { sel = b; renderCmd(); return; }
+  // left-click only selects; on touch screens (no right button) a tap still gives orders
+  if (touch && sel === w) smart(tx, ty);
+  else if (sel) { sel = null; renderCmd(); }
 }
 // minimap
 let mmDown = false;
