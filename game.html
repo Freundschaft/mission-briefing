@@ -285,7 +285,8 @@ const w = {x: START.x * T + 8, y: START.y * T + 8, dir: 1, path: [], task: null,
 let oreN = 50, sel = w, mode = null, menu = 'main', placing = null, won = false, found = false, timeT = 0;
 const cam = {x: 0, y: 0};
 let S = 2, shake = 0, tremT = 13, tremN = 0, visT = 0, infoT = 0;
-const parts = [], marks = [];
+const parts = [], marks = [], flashes = [];
+const flash = o => { for (let i = flashes.length - 1; i >= 0; i--) if (flashes[i].o === o) flashes.splice(i, 1); flashes.push({o, t: .75}); };
 const keys = new Set();
 const mouse = {x: -1, y: -1, in: false, touch: false};
 
@@ -369,6 +370,10 @@ function orderBuild(b) {
   if (!p) { msg("The Rigger can't reach the site."); return; }
   w.task = {type: 'build', b, phase: 'toSite'}; w.path = p; w.work = false; tone(620, .05, .03);
 }
+function returnCargo(b) {
+  const p = pathTo(b); if (!p) { msg("The Rigger can't reach that."); return; }
+  const [sx, sy] = wt(); w.task = {type: 'gather', ore: oreNear(sx, sy, 10), phase: 'toDrop', drop: b}; w.path = p; w.work = false; tone(620, .05, .03);
+}
 function stop() { w.task = null; w.path = []; w.work = false; }
 function drops() { return buildings.filter(b => b.done && (b.type === 'refinery' || b.type === 'depot')); }
 function nearestDrop() { let best = null, bd = 1e9; for (const b of drops()) { const d = Math.hypot(b.x + b.w / 2 - w.x / T, b.y + b.h / 2 - w.y / T); if (d < bd) { bd = d; best = b; } } return best; }
@@ -377,8 +382,10 @@ function oreNear(x, y, r) { let best = null, bd = r; for (const o of ores) { if 
 function smart(tx, ty) {
   if (!inb(tx, ty)) return;
   const o = oreAt.get(idx(tx, ty)), b = bAt[idx(tx, ty)];
-  if (o && explored[idx(tx, ty)]) orderGather(o);
-  else if (b && !b.done) orderBuild(b);
+  if (o && explored[idx(tx, ty)]) { orderGather(o); flash(o); }
+  else if (b && !b.done) { orderBuild(b); flash(b); }
+  else if (b && w.carry && drops().includes(b)) { returnCargo(b); flash(b); }
+  else if (b) { orderMove(tx, ty); flash(b); }
   else orderMove(tx, ty);
 }
 function canPlace(type, x, y) {
@@ -442,13 +449,13 @@ function step(dt) {
           const p = dropPath(); if (!p) { stop(); msg('No drop-off point.'); } else { t.phase = 'toDrop'; w.path = p; }
         }
       } else if (t.phase === 'toDrop') {
-        const b = nearestDrop();
-        if (b && adj(sx, sy, b)) {
+        const b = t.drop && drops().includes(t.drop) ? t.drop : nearestDrop();
+        if (b && adj(sx, sy, b)) { t.drop = null;
           oreN += w.carry; parts.push({x: w.x, y: w.y - 14, vx: 0, vy: -14, life: 1, txt: '+' + w.carry, c: '#ffc35a'}); w.carry = 0; tone(880, .06, .03);
           let o = ores.includes(t.ore) ? t.ore : oreNear(sx, sy, 10);
-          if (o) { t.ore = o; t.phase = 'toOre'; w.path = pathTo({x: o.x, y: o.y, w: 1, h: 1}) || []; } else { stop(); msg('No more ore nearby.'); }
+          if (o) { t.ore = o; t.phase = 'toOre'; w.path = pathTo({x: o.x, y: o.y, w: 1, h: 1}) || []; } else { const had = t.ore; stop(); if (had) msg('No more ore nearby.'); }
           renderCmd();
-        } else { const p = dropPath(); if (p && p.length) w.path = p; else stop(); }
+        } else { const p = b ? pathTo(b) : null; if (p && p.length) w.path = p; else stop(); }
       }
     } else if (t.type === 'build') {
       if (!buildings.includes(t.b)) stop();
@@ -476,6 +483,7 @@ function step(dt) {
   // refinery smoke
   if (refinery.powered && Math.random() < dt * 4) parts.push({x: refinery.x * T + 15, y: (refinery.y + refinery.h) * T - 66, vx: 4 + Math.random() * 4, vy: -12, life: 2.2, c: 'rgba(120,120,112,.5)', s: 2, grow: 1});
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; if (p.gr) p.vy += p.gr * dt; if (p.grow) p.s += dt * 1.5; }
+  for (let i = flashes.length - 1; i >= 0; i--) { flashes[i].t -= dt; if (flashes[i].t <= 0 || (!ores.includes(flashes[i].o) && !buildings.includes(flashes[i].o))) flashes.splice(i, 1); }
   for (let i = marks.length - 1; i >= 0; i--) { marks[i].t -= dt; if (marks[i].t <= 0) marks.splice(i, 1); }
   // camera
   const cs = 300 * dt;
@@ -527,12 +535,16 @@ function draw() {
   list.sort((a, b) => a.y - b.y);
   // selection marker under things
   if (sel === w) { ctx.fillStyle = '#6be36b'; for (let a = 0; a < 6.283; a += .3) ctx.fillRect(Math.round(w.x - sx + Math.cos(a) * 8), Math.round(w.y - sy + 5 + Math.sin(a) * 3), 1, 1); }
-  if (sel && ores.includes(sel)) { ctx.fillStyle = '#e8c547'; for (let a = 0; a < 6.283; a += .26) ctx.fillRect(Math.round(sel.x * T - sx + 8 + Math.cos(a) * 9), Math.round(sel.y * T - sy + 12 + Math.sin(a) * 4), 1, 1); }
+  // right-click targets blink for a moment
+  const blink = flashes.filter(f => Math.floor(f.t * 10) % 2 === 0).map(f => f.o);
+  const oreRing = o => { ctx.fillStyle = '#e8c547'; for (let a = 0; a < 6.283; a += .26) ctx.fillRect(Math.round(o.x * T - sx + 8 + Math.cos(a) * 9), Math.round(o.y * T - sy + 12 + Math.sin(a) * 4), 1, 1); };
+  const bBox = b => {
+    const x = b.x * T - sx, y = b.y * T - sy, W = b.w * T, H = b.h * T; ctx.fillStyle = '#6be36b';
+    for (const [a, c, d, e] of [[x, y, 5, 1], [x, y, 1, 5], [x + W - 5, y, 5, 1], [x + W - 1, y, 1, 5], [x, y + H - 1, 5, 1], [x, y + H - 5, 1, 5], [x + W - 5, y + H - 1, 5, 1], [x + W - 1, y + H - 5, 1, 5]]) ctx.fillRect(a, c, d, e);
+  };
+  for (const o of ores) if (o === sel || blink.includes(o)) oreRing(o);
   for (const d of list) d.f();
-  if (sel && sel !== w && buildings.includes(sel)) {
-    const x = sel.x * T - sx, y = sel.y * T - sy, W = sel.w * T, H = sel.h * T; ctx.fillStyle = '#6be36b';
-    for (const [a, b, c, e] of [[x, y, 5, 1], [x, y, 1, 5], [x + W - 5, y, 5, 1], [x + W - 1, y, 1, 5], [x, y + H - 1, 5, 1], [x, y + H - 5, 1, 5], [x + W - 5, y + H - 1, 5, 1], [x + W - 1, y + H - 5, 1, 5]]) ctx.fillRect(a, b, c, e);
-  }
+  for (const b of buildings) if (b === sel || blink.includes(b)) bBox(b);
   // particles
   for (const p of parts) {
     if (p.txt) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.font = '8px monospace'; ctx.fillText(p.txt, Math.round(p.x - sx - 6), Math.round(p.y - sy)); ctx.globalAlpha = 1; continue; }
