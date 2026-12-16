@@ -53,22 +53,23 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #shoebox li span{font-size:19px;color:#c8c2b4}
 #console{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;padding:10px;background:linear-gradient(#3a3832,#1d1c19);border-top:3px solid #0d0c0a;box-shadow:inset 0 1px rgba(255,255,255,.15)}
 .scr{border:2px solid var(--red);border-radius:6px;box-shadow:0 0 8px rgba(255,45,30,.5),inset 0 0 10px rgba(255,40,25,.25);background:rgba(14,9,8,.92);overflow:hidden}
+#mmbox,#pbox{display:grid;place-items:center}
 #mm{width:192px;height:144px;image-rendering:pixelated;display:block;cursor:pointer;touch-action:none}
-#info{display:flex;gap:12px;padding:10px;align-items:flex-start}
+#info{display:flex;gap:12px;padding:10px;align-items:flex-start;overflow:hidden}
 #por{width:132px;height:132px;display:block;image-rendering:pixelated}
 #pt{width:96px;height:96px;flex:none;image-rendering:pixelated;background:#0c1418;border:1px solid #3a2a22}
 #iname{font:500 20px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;margin:2px 0 6px}
 #istat{margin:0;color:#b8c8d6;font-size:21px}
 #ibar{height:10px;border:1px solid #6b2a22;background:#120d0b;margin-top:8px;max-width:220px;display:none}
 #ibar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4f8f2c,#a6d86c)}
-#cmd{display:grid;grid-template-columns:repeat(3,84px);grid-auto-rows:72px;gap:6px;padding:8px;align-content:start}
+#cmd{display:grid;grid-template-columns:repeat(3,84px);grid-template-rows:repeat(3,62px);grid-auto-rows:62px;gap:6px;padding:8px;align-content:start}
 #cmd button{font:600 14px/1.05 "Pixelify Sans",sans-serif;color:var(--grn);background:linear-gradient(#2b1a16,#140c0a);border:2px solid #6b2a22;border-radius:4px;cursor:pointer;padding:2px;text-shadow:0 0 6px rgba(140,230,80,.45)}
 #cmd button:hover:not(.off){border-color:var(--red);color:#d6ff9f}
 #cmd button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #cmd button img{height:40px;width:auto;max-width:72px;image-rendering:pixelated;filter:drop-shadow(0 0 3px rgba(140,230,80,.35))}
 #cmd button .hk{position:absolute;top:2px;left:4px;font:15px VT323,monospace;color:#ddd6c8;text-shadow:none}
 #cmd button .nm{font-size:12px;margin-top:2px;white-space:nowrap}
-#cmd button img:has(~small){height:30px}
+#cmd button img:has(~small){height:26px}
 #cmd button.act{border-color:#ffc35a;color:#ffc35a;text-shadow:0 0 6px rgba(255,195,90,.5);box-shadow:0 0 8px rgba(255,195,90,.35) inset}
 #cmd button.act img{filter:drop-shadow(0 0 4px rgba(255,195,90,.6))}
 #cmd button.off img{filter:grayscale(1) brightness(.55)}
@@ -78,7 +79,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #cmd button.off{color:#6d6a62;text-shadow:none;border-color:#3a302b;background:linear-gradient(#1f1b19,#121010);cursor:not-allowed}
 #cmd button.off:hover{color:#8a867c;border-color:#4a3e38}
 #cmd button.off small{color:#8a867c}
-#help{grid-column:1/-1;margin:0;color:#9a9385;font-size:17px}
+#help{grid-column:1/-1;margin:0;color:#9a9385;font-size:17px;line-height:1.15;height:2.3em;overflow:hidden}
 #tt{position:fixed;z-index:6;display:none;max-width:300px;padding:8px 10px;pointer-events:none;background:rgba(20,12,10,.96)}
 #tt b{display:block;font:600 16px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;margin-bottom:4px}
 #tt span{display:block;color:#ffc35a;font-size:18px;margin-bottom:3px}
@@ -94,7 +95,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 @media (max-width:760px){
   #console{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:8px}
   #cmd button img{height:26px}
-  #cmd{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:50px;padding:0}
+  #cmd{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,50px);grid-auto-rows:50px;padding:0}
   #mm{width:120px;height:90px}
   #pt{width:56px;height:56px}
   #pbox{display:none}
@@ -127,7 +128,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
     <div id="log" aria-live="polite"></div>
   </div>
   <div id="console">
-    <div class="scr"><canvas id="mm" width="128" height="96" tabindex="0" aria-label="Minimap. Click to move the view."></canvas></div>
+    <div class="scr" id="mmbox"><canvas id="mm" width="128" height="96" tabindex="0" aria-label="Minimap. Click to move the view."></canvas></div>
     <div class="scr" id="info">
       <canvas id="pt" width="64" height="64"></canvas>
       <div><p id="iname">Nothing selected</p><p id="istat"></p><div id="ibar"><i id="ibari"></i></div></div>

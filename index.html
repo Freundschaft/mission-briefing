@@ -58,7 +58,9 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
 .say .scr::-webkit-scrollbar{display:none}
 .say p{margin:0;white-space:pre-wrap;font-size:max(16px,2.75cqw);line-height:1.25;letter-spacing:.03em;text-shadow:0 0 .5cqw rgba(140,180,255,.45)}
 .say .end{display:grid;place-items:center;height:100%;font-size:max(17px,3cqw)}
-.caret{display:inline-block;width:.5em;height:1em;vertical-align:-.12em;background:var(--txt);animation:blink2 .8s infinite steps(1)}
+.say .rest{visibility:hidden}
+.caret{position:relative;animation:blink2 .8s infinite steps(1)}
+.caret::after{content:"";position:absolute;left:0;top:-.82em;width:.5em;height:1em;background:var(--txt)}
 @keyframes blink2{50%{opacity:0}}
 .obj .scr{padding:1.3cqw 2cqw;background:rgba(18,10,9,.5)}
 .obj h2{margin:0 0 1cqw;font:500 max(16px,2.7cqw)/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;letter-spacing:.02em;text-shadow:0 0 .5cqw rgba(255,240,220,.25)}
@@ -546,15 +548,18 @@ async function play() {
     await wait(700, id);
     for (const ln of lines) {
       const s = await powerOn(ln.who, id);
-      say.innerHTML = '<p><span class="t"></span><span class="caret"></span></p>';
+      // the whole line is laid out from the start, the untyped part invisible, so words never jump to the next line
+      say.innerHTML = '<p><span class="t"></span><span class="caret"></span><span class="rest" aria-hidden="true"></span></p>';
       say.setAttribute('aria-label', cast[ln.who].name);
-      const t = say.querySelector('.t');
+      const t = say.querySelector('.t'), rest = say.querySelector('.rest');
+      rest.textContent = ln.text;
       talk(s, true);
       fast = reduce;
       for (let i = 0; i < ln.text.length; i++) {
-        if (fast) { t.textContent = ln.text; say.scrollTop = say.scrollHeight; break; }
-        t.textContent = ln.text.slice(0, i + 1);
-        say.scrollTop = say.scrollHeight;   // keep the newest words in view when a line is longer than the box
+        if (fast) { t.textContent = ln.text; rest.textContent = ''; say.scrollTop = say.scrollHeight; break; }
+        t.textContent = ln.text.slice(0, i + 1); rest.textContent = ln.text.slice(i + 1);
+        // keep the line being typed in view when the text is longer than the box
+        const c = say.querySelector('.caret'); if (c.offsetTop + c.offsetHeight > say.scrollTop + say.clientHeight) say.scrollTop = c.offsetTop + c.offsetHeight - say.clientHeight + 8;
         if (i % 2 === 0 && ln.text[i] !== ' ') beep(880 + Math.random() * 300, .03, .02);
         await new Promise(r => setTimeout(r, 30));
         if (id !== run) stop();
