@@ -527,6 +527,7 @@ function draw() {
   list.sort((a, b) => a.y - b.y);
   // selection marker under things
   if (sel === w) { ctx.fillStyle = '#6be36b'; for (let a = 0; a < 6.283; a += .3) ctx.fillRect(Math.round(w.x - sx + Math.cos(a) * 8), Math.round(w.y - sy + 5 + Math.sin(a) * 3), 1, 1); }
+  if (sel && ores.includes(sel)) { ctx.fillStyle = '#e8c547'; for (let a = 0; a < 6.283; a += .26) ctx.fillRect(Math.round(sel.x * T - sx + 8 + Math.cos(a) * 9), Math.round(sel.y * T - sy + 12 + Math.sin(a) * 4), 1, 1); }
   for (const d of list) d.f();
   if (sel && sel !== w && buildings.includes(sel)) {
     const x = sel.x * T - sx, y = sel.y * T - sy, W = sel.w * T, H = sel.h * T; ctx.fillStyle = '#6be36b';
@@ -597,6 +598,10 @@ function drawMini() {
 function drawInfo() {
   pctx.fillStyle = '#0c1418'; pctx.fillRect(0, 0, 32, 32);
   const name = $('iname'), st = $('istat'), bar = $('ibar');
+  if (sel && ores.includes(sel)) {
+    pctx.save(); pctx.scale(2, 2); pctx.drawImage(sel.spr[sel.amt > 133 ? 2 : sel.amt > 66 ? 1 : 0], 0, 0); pctx.restore();
+    name.textContent = 'Ore deposit'; st.textContent = sel.amt + ' ore left'; bar.style.display = 'block'; $('ibari').style.width = Math.round(sel.amt / sel.max * 100) + '%'; return;
+  }
   if (!sel || (sel !== w && !buildings.includes(sel))) { if (sel) { sel = null; renderCmd(); } name.textContent = 'Nothing selected'; st.textContent = 'Ore: ' + oreN; bar.style.display = 'none'; return; }
   if (sel === w) {
     pctx.save(); pctx.scale(2, 2); pctx.drawImage(RIG[w.carry ? 1 : 0][w.f][w.work && w.f ? 1 : 0], 0, 0); pctx.restore();
@@ -629,7 +634,7 @@ function renderCmd() {
     {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }},
     {label: 'Gather', key: 'G', act: () => { mode = 'gather'; renderCmd(); }},
     {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }}];
-  else if (sel && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel)}];
+  else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel)}];
   else cmds = [];
   const hint = $('help');
   hint.textContent = mode === 'place' ? 'Click to place the ' + DEF[placing].name + '. Right-click or Esc to cancel.' + (placing === 'generator' && !refinery.powered ? ' Blue means it will power the refinery.' : '')
@@ -666,7 +671,7 @@ function boxRect(d) { const ex = mouse.x + cam.x, ey = mouse.y + cam.y; return [
 function boxSelect(d) {
   const [x0, y0, x1, y1] = boxRect(d);
   if (w.x + 6 > x0 && w.x - 6 < x1 && w.y + 5 > y0 && w.y - 10 < y1) { sel = w; menu = 'main'; tone(700, .05, .03); }
-  else { const b = buildings.find(b => explored[idx(b.x, b.y)] && b.x * T < x1 && (b.x + b.w) * T > x0 && b.y * T < y1 && (b.y + b.h) * T > y0); sel = b || null; menu = 'main'; }
+  else { const b = buildings.find(b => explored[idx(b.x, b.y)] && b.x * T < x1 && (b.x + b.w) * T > x0 && b.y * T < y1 && (b.y + b.h) * T > y0); sel = b || ores.find(o => explored[idx(o.x, o.y)] && o.x * T + 2 < x1 && o.x * T + 14 > x0 && o.y * T + 4 < y1 && o.y * T + 15 > y0) || null; menu = 'main'; }
   renderCmd();
 }
 function click(btn, touch) {
@@ -680,6 +685,8 @@ function click(btn, touch) {
   const b = inb(tx, ty) && bAt[idx(tx, ty)];
   if (b && !(touch && sel === w && !b.done)) { sel = b; renderCmd(); return; }
   if (b) { sel = b; renderCmd(); return; }
+  const o = oreAt.get(idx(tx, ty));
+  if (o && explored[idx(tx, ty)] && !(touch && sel === w)) { sel = o; renderCmd(); return; }
   // left-click only selects; on touch screens (no right button) a tap still gives orders
   if (touch && sel === w) smart(tx, ty);
   else if (sel) { sel = null; renderCmd(); }
