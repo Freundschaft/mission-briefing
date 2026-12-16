@@ -312,15 +312,17 @@ function msg(t, cls) {
 }
 // advice that repeats at most every 30 seconds
 const TIPS = {
-  noroute: ['Okafor: Requests are bouncing off the dish. We need a Router.', 'm'],
-  novm:    ['Okafor: The router has nowhere to send requests. Build a VM inside its ring.', 'm'],
-  queue:   ['Okafor: Requests are piling up at the router. Add pods or another VM.', 'm'],
-  timeout: ['Requests are timing out: the servers can’t keep up.', 'w'],
-  nodb:    ['Okafor: Data requests failed: their VM has no Database in range.', 'm'],
-  crash:   ['A pod crashed. Right-click its VM with the Rigger to restart it, or build a Control plane.', 'w']
+  noroute: ['Okafor: Requests are bouncing off the dish. We need a Router.', 'm', 'There is no Router, so requests bounce off the dish.'],
+  novm:    ['Okafor: The router has nowhere to send requests. Build a VM inside its ring.', 'm', 'The Router has no working VM in its ring.'],
+  crash:   ['Requests are failing because the pods on your VM crashed. Right-click the VM with the Rigger to restart them (free). A Control plane restarts them by itself.', 'w', 'The pods on your VM crashed. Right-click the VM with the Rigger to restart them.'],
+  busy:    ['Okafor: Requests are waiting too long. Your VMs are full: add pods (needs a Control plane) or build another VM.', 'm', 'Your VMs are full. Add pods or build another VM.'],
+  dbbusy:  ['The Database is overloaded. Build a Cache near your VMs, or a second Database.', 'w', 'The Database is overloaded.'],
+  timeout: ['Requests are timing out on the way. Keep your buildings closer together.', 'w', 'Requests are timing out on the way.'],
+  nodb:    ['Okafor: Data requests failed: their VM has no Database in range.', 'm', 'Blue data requests need a Database in range of their VM.']
 };
 const tipT = {};
-function tip(k) { if (!k || !TIPS[k] || (tipT[k] ?? -99) > timeT - 30) return; tipT[k] = timeT; msg(...TIPS[k]); }
+let lastWhy = null;
+function tip(k) { if (!k || !TIPS[k]) return; lastWhy = {k, t: timeT}; if ((tipT[k] ?? -99) > timeT - 20) return; tipT[k] = timeT; msg(TIPS[k][0], TIPS[k][1]); }
 function addObj(id, text) { if ($(id)) return; const li = document.createElement('li'); li.id = id; li.textContent = text; $('objs').appendChild(li); }
 const done = id => $(id) && $(id).classList.add('done');
 
@@ -421,6 +423,14 @@ function spawn() {
     } else toRouter();
   });
   else toRouter();
+}
+function whyLate(p) {
+  if (p.dbq || live('db').some(d => d.q.includes(p))) return 'dbbusy';
+  if (!p.at) return p.vm ? 'busy' : 'timeout';   // already handed to a VM: it waited too long at the router first
+  const vms = routerVMs(p.at).filter(v => !v.hacked);
+  if (!vms.length) return 'novm';
+  if (vms.every(v => !v.pods.some(o => o.s !== 'crashed'))) return 'crash';
+  return 'busy';
 }
 function atVM(p) {
   const v = p.vm;
@@ -587,7 +597,7 @@ function step(dt) {
       pod.s = 'busy'; pod.p = p; p.pod = pod; p.vm = best; p.at = null; r.blink = .2;
       go(p, best, () => atVM(p));
     }
-    if (r.queue.length > 8) tip('queue');
+    if (r.queue.length > 8) tip('busy');
   }
   // databases answer up to 3 queries at a time
   for (const d of live('db')) {
@@ -609,7 +619,7 @@ function step(dt) {
   for (let i = packets.length - 1; i >= 0; i--) {
     const p = packets[i];
     if (p.dead) { packets.splice(i, 1); continue; }
-    if (timeT - p.born > TIMEOUT) { fail(p, 'timeout'); packets.splice(i, 1); continue; }
+    if (timeT - p.born > TIMEOUT) { fail(p, whyLate(p)); packets.splice(i, 1); continue; }
     if (p.moving) {
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), s = SPEED_P * dt;
       if (d <= s) { p.x = p.tx; p.y = p.ty; p.moving = false; const f = p.then; p.then = null; if (f) f(); }
@@ -699,6 +709,19 @@ function draw() {
   };
   for (const d of list) d.f();
   for (const b of buildings) if (b === sel || blink.includes(b)) bBox(b);
+  // warning badges: red = broken, amber = not connected
+  const bang = (b, col) => {
+    if (Math.floor(timeT * 3) % 3 === 0) return;
+    const x = Math.round((b.x + b.w / 2) * T - sx) - 3, y = (b.y + b.h) * T - SPR[b.type].height - sy - 13;
+    ctx.fillStyle = '#120d0b'; ctx.fillRect(x - 1, y - 1, 8, 12); ctx.fillStyle = col; ctx.fillRect(x, y, 6, 10);
+    ctx.fillStyle = '#120d0b'; ctx.fillRect(x + 2, y + 1, 2, 5); ctx.fillRect(x + 2, y + 7, 2, 2);
+  };
+  for (const b of buildings) {
+    if (!b.done) continue;
+    if (b.type === 'vm' && !b.hacked && b.pods.some(o => o.s === 'crashed') && !hasControl()) bang(b, '#ff4a3a');
+    else if (b.type === 'vm' && !b.hacked && !vmRouters(b).length) bang(b, '#ffc35a');
+    else if (b.type === 'router' && !routerVMs(b).length) bang(b, '#ffc35a');
+  }
   // packets
   for (const r of live('router')) {
     const top = (r.y + r.h) * T - SPR.router.height - sy - 4, x0 = r.x * T - sx + 2;
@@ -808,7 +831,7 @@ function drawInfo() {
   if (!sel || (sel !== w && !buildings.includes(sel))) {
     if (sel) { sel = null; renderCmd(); }
     name.textContent = 'Nothing selected';
-    st.textContent = served + ' answered, ' + failed + ' failed. Green packets are page requests, blue are data requests, purple are hackers.';
+    st.textContent = (lastWhy && timeT - lastWhy.t < 15 ? 'Requests are failing: ' + TIPS[lastWhy.k][2] + ' ' : '') + served + ' answered, ' + failed + ' failed. Green packets are page requests, blue are data requests, purple are hackers.';
     setBar(null); return;
   }
   if (sel === w) {
