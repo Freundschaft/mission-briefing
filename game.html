@@ -47,10 +47,13 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #ibar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4f8f2c,#a6d86c)}
 #cmd{display:grid;grid-template-columns:repeat(3,84px);grid-auto-rows:58px;gap:6px;padding:8px;align-content:start}
 #cmd button{font:600 14px/1.05 "Pixelify Sans",sans-serif;color:var(--grn);background:linear-gradient(#2b1a16,#140c0a);border:2px solid #6b2a22;border-radius:4px;cursor:pointer;padding:2px;text-shadow:0 0 6px rgba(140,230,80,.45)}
-#cmd button:hover:not(:disabled){border-color:var(--red);color:#d6ff9f}
+#cmd button:hover:not(.off){border-color:var(--red);color:#d6ff9f}
 #cmd button u{text-decoration:underline}
 #cmd button small{display:block;font:16px VT323,monospace;color:#ffc35a;margin-top:3px;text-shadow:none}
 #cmd button small.no{color:#e0533f}
+#cmd button.off{color:#6d6a62;text-shadow:none;border-color:#3a302b;background:linear-gradient(#1f1b19,#121010);cursor:not-allowed}
+#cmd button.off:hover{color:#8a867c;border-color:#4a3e38}
+#cmd button.off small{color:#8a867c}
 #help{grid-column:1/-1;margin:0;color:#9a9385;font-size:17px}
 .ov{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.72);z-index:10}
 .ov.show{display:grid}
@@ -882,7 +885,8 @@ function renderCmd() {
     {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }},
     {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }}];
   else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel)}];
-  else if (sel && sel.type === 'vm') cmds = [{label: 'Add pod', key: 'P', cost: 25, act: () => deployPod(sel)}];
+  else if (sel && sel.type === 'vm') { const v = sel; cmds = [{label: 'Add pod', key: 'P', cost: 25, act: () => deployPod(v),
+    need: () => !hasControl() ? 'Needs a Control plane' : v.hacked ? 'Patch the VM first' : v.pods.length >= 4 ? 'VM is full' : null}]; }
   else if (sel && sel.type === 'control') cmds = [{label: autoscale ? 'Autoscale on' : 'Autoscale off', key: 'A', act: () => { autoscale = !autoscale; msg('Autoscale ' + (autoscale ? 'on.' : 'off.')); renderCmd(); }}];
   else cmds = [];
   const hint = $('help'), d = placing && DEF[placing];
@@ -891,11 +895,21 @@ function renderCmd() {
     : 'Left-click or drag a box to select. Right-click to give orders: ground to move, an unfinished building to build it, a broken VM to repair it. Arrow keys or the minimap move the view.';
   $('cmd').innerHTML = cmds.map((c, i) => {
     const lbl = c.k ? c.label + ' (' + c.k + ')' : c.label.includes(c.key) ? c.label.replace(c.key, '<u>' + c.key + '</u>') : c.label + ' (' + c.key + ')';
-    const cost = c.cost ? '<small class="' + (credits < c.cost ? 'no' : '') + '">' + c.cost + ' cr</small>' : '';
-    return '<button type="button" data-i="' + i + '">' + lbl + cost + '</button>';
+    return '<button type="button" data-i="' + i + '">' + lbl + (c.cost || c.need ? '<small></small>' : '') + '</button>';
   }).join('');
+  syncCmd();
 }
-$('cmd').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const c = cmds[+b.dataset.i]; if (c) { c.act(); tone(500, .04, .03); } } });
+// a command whose requirement is missing is greyed out and says why; it still explains itself when pressed
+function syncCmd() {
+  for (const b of $('cmd').querySelectorAll('button')) {
+    const c = cmds[+b.dataset.i]; if (!c) continue;
+    const n = c.need ? c.need() : null, sm = b.querySelector('small');
+    b.classList.toggle('off', !!n); b.setAttribute('aria-disabled', n ? 'true' : 'false');
+    if (sm) { const t = n || c.cost + ' cr', cl = !n && credits < c.cost ? 'no' : ''; if (sm.textContent !== t) sm.textContent = t; if (sm.className !== cl) sm.className = cl; }
+  }
+}
+function runCmd(c) { const n = c.need ? c.need() : null; if (n) { msg(n + '.'); tone(160, .15, .04); return; } c.act(); tone(500, .04, .03); }
+$('cmd').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const c = cmds[+b.dataset.i]; if (c) runCmd(c); } });
 
 /* ---------- input ---------- */
 function toInternal(e, el) { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) * el.width / r.width, (e.clientY - r.top) * el.height / r.height]; }
@@ -951,7 +965,7 @@ addEventListener('keydown', e => {
   }
   if (e.key === ' ' || e.key === 'Home') { centerOn(w.x, w.y); e.preventDefault(); return; }
   const k = e.key.toUpperCase(), c = cmds.find(c => c.key === k);
-  if (c) { c.act(); tone(500, .04, .03); }
+  if (c) runCmd(c);
 });
 addEventListener('keyup', e => keys.delete(e.key));
 addEventListener('blur', () => keys.clear());
@@ -975,7 +989,7 @@ function hud() {
   el.className = !counted || up >= .95 ? 'ok' : up >= .85 ? 'mid' : 'bad';
   const left = Math.max(0, Math.ceil(SHIFT - timeT));
   $('clk').textContent = left ? 'Shift ' + String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0') : 'Overtime';
-  for (const b of $('cmd').querySelectorAll('small')) { const c = cmds[+b.parentNode.dataset.i]; if (c) b.className = credits < c.cost ? 'no' : ''; }
+  syncCmd();
 }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
