@@ -116,6 +116,8 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
 @media (prefers-reduced-motion:reduce){
   .pf.on .scan::after,.pf.on .roll,.eyes,.caret,.blinky{animation:none}
 }
+#gameframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;z-index:1000}
+body.ingame>:not(#gameframe){visibility:hidden}
 </style>
 </head>
 <body>
@@ -310,6 +312,7 @@ $('snd').addEventListener('click', () => {
   soundOn = !soundOn && !!ac;
   $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
   $('snd').setAttribute('aria-pressed', soundOn);
+  VOICE.use(ac);
   if (soundOn) MUSIC.start(ac, 'briefing'); else { MUSIC.stop(); VOICE.stop(); }
   try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); } catch (e) {}
 });
@@ -510,6 +513,19 @@ async function outro(next) {
 /* buttons */
 const ov = $('ov');
 let ovT = null;
+/* With sound on, the game opens inside this page and plays through the audio this page already has:
+   browsers only let a page start sound after a click on that page, so a fresh page would need another click. */
+window.SHARED = {get ac() { return soundOn && ac && ac.state === 'running' ? ac : null; }};
+function enterGame() {
+  if (!SHARED.ac) { location.href = 'game.html'; return; }
+  run++; MUSIC.stop(); VOICE.stop(); clearInterval(ovT);
+  const f = document.createElement('iframe');
+  f.src = 'game.html'; f.id = 'gameframe'; f.title = 'Halden-4 data center'; f.allow = 'autoplay; fullscreen';
+  document.body.appendChild(f); document.body.classList.add('ingame');
+  f.addEventListener('load', () => { f.contentWindow.focus(); try { document.title = f.contentDocument.title; } catch (e) {} });
+  history.pushState({game: 1}, '', 'game.html');
+}
+addEventListener('popstate', () => { if (document.body.classList.contains('ingame')) location.reload(); });
 function overlay(h, p, bar) {
   clearInterval(ovT);
   $('ovh').textContent = h; $('ovp').textContent = p;
@@ -525,7 +541,7 @@ $('start').addEventListener('click', () => {
   const bi = $('bari'); let k = 0; bi.style.width = '0';
   ovT = setInterval(() => {
     k = Math.min(100, k + 4); bi.style.width = k + '%';
-    if (k === 100) { clearInterval(ovT); $('ovh').textContent = 'Shift start'; $('ovp').textContent = 'Landing at Halden-4…'; setTimeout(() => { location.href = 'game.html'; }, 600); }
+    if (k === 100) { clearInterval(ovT); $('ovh').textContent = 'Shift start'; $('ovp').textContent = 'Landing at Halden-4…'; setTimeout(enterGame, 600); }
   }, 60);
   });
 });

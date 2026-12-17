@@ -1,8 +1,11 @@
 /* Spoken lines: plays the pre-rendered voice files in voices/ (made by tools/voices.py).
    A line's file is named after a hash of speaker and text, so a line without a file stays silent
-   (for example after its text was edited and the voices were not made again yet). */
+   (for example after its text was edited and the voices were not made again yet).
+   Lines play through the page's AudioContext (VOICE.use(ac)), the same one as the music, so a
+   context the briefing already unlocked keeps working in the game. */
 const VOICE = (() => {
-  let have = null, cur = null, queue = [], barkA = null;
+  let have = null, ac = null, cur = null, queue = [], barkS = null;
+  const bufs = new Map();
   fetch('voices/index.json').then(r => r.ok ? r.json() : []).then(a => { have = new Set(a); }).catch(() => { have = new Set(); });
   // FNV-1a over UTF-16 code units, the same as tools/voices.py
   function key(who, text) {
@@ -11,22 +14,29 @@ const VOICE = (() => {
     return h.toString(16).padStart(8, '0');
   }
   const duck = on => { if (typeof MUSIC !== 'undefined' && MUSIC.duck) MUSIC.duck(on); };
-  const has = (who, text) => !!have && have.has(key(who, text));
-  function start(who, text) {
-    let fin; const done = new Promise(r => { fin = r; });
-    const res = {done, duration: Promise.resolve(0)};
-    if (!has(who, text)) { fin(); return res; }
-    const a = new Audio('voices/' + key(who, text) + '.mp3'); cur = a;
-    a.__end = () => { if (cur === a) cur = null; duck(false); fin(); pump(); };
-    a.addEventListener('ended', a.__end, {once: true});
-    a.addEventListener('error', a.__end, {once: true});
-    res.duration = new Promise(r => {
-      a.addEventListener('loadedmetadata', () => r(a.duration || 0), {once: true});
-      a.addEventListener('error', () => r(0), {once: true});
-      setTimeout(() => r(0), 2500);
+  const has = (who, text) => !!ac && !!have && have.has(key(who, text));
+  function load(k) {
+    if (!bufs.has(k)) bufs.set(k, fetch('voices/' + k + '.mp3').then(r => r.arrayBuffer())
+      .then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => null));
+    return bufs.get(k);
+  }
+  // play one file; returns {duration: Promise<seconds>, done: Promise, stop()}
+  function sound(who, text, vol) {
+    let fin, src = null, stopped = false;
+    const done = new Promise(r => { fin = r; }), b = load(key(who, text));
+    b.then(buf => {
+      if (!buf || stopped) { fin(); return; }
+      const g = ac.createGain(); g.gain.value = vol;
+      src = ac.createBufferSource(); src.buffer = buf; src.connect(g).connect(ac.destination);
+      src.onended = () => fin(); src.start();
     });
-    a.play().then(() => duck(true), a.__end);
-    return res;
+    return {duration: b.then(buf => buf ? buf.duration : 0), done, stop() { stopped = true; if (src) try { src.stop(); } catch (e) {} fin(); }};
+  }
+  function start(who, text) {
+    if (!has(who, text)) return {done: Promise.resolve(), duration: Promise.resolve(0)};
+    const s = sound(who, text, 1); cur = s; duck(true);
+    s.done.then(() => { if (cur === s) cur = null; duck(false); pump(); });
+    return s;
   }
   function pump() {
     if (cur || !queue.length) return;
@@ -35,6 +45,7 @@ const VOICE = (() => {
   }
   return {
     has,
+    use(ctx) { ac = ctx; },
     // the briefing: speak now, interrupting anything else; returns {done, duration}
     play(who, text) { this.stop(); return start(who, text); },
     // the game: radio messages wait their turn; returns false if there is no voice for it or the line is long
@@ -45,13 +56,12 @@ const VOICE = (() => {
     // the Rigger's short answers: one at a time, a new one cuts off the last, and the radio is not held up
     bark(who, text, onStart) {
       if (!has(who, text)) return false;
-      if (barkA) barkA.pause();
-      const a = new Audio('voices/' + key(who, text) + '.mp3'); barkA = a; a.volume = .85;
-      a.addEventListener('loadedmetadata', () => { if (onStart) onStart(a.duration || 1); }, {once: true});
-      a.addEventListener('ended', () => { if (barkA === a) barkA = null; }, {once: true});
-      a.play().catch(() => {});
+      if (barkS) barkS.stop();
+      const s = sound(who, text, .85); barkS = s;
+      if (onStart) s.duration.then(d => onStart(d || 1));
+      s.done.then(() => { if (barkS === s) barkS = null; });
       return true;
     },
-    stop() { queue = []; if (barkA) { barkA.pause(); barkA = null; } if (cur) { const a = cur; cur = null; a.pause(); a.__end(); } }
+    stop() { queue = []; if (barkS) { barkS.stop(); barkS = null; } if (cur) { const s = cur; cur = null; s.stop(); } }
   };
 })();

@@ -166,8 +166,10 @@ const MUSIC = (() => {
   function tick(t) { if (mood === 'game') boogie(t); else noir(t); }
   function schedule() {
     inten += (target - inten) * .03;
+    // in a background tab the browser wakes timers only about once a second, so plan further ahead there
+    const ahead = document.hidden ? 1.6 : .15;
     if (nextT < ac.currentTime - .2) nextT = ac.currentTime + .05;   // the tab was asleep: skip ahead instead of playing a pile-up
-    while (nextT < ac.currentTime + .15) { const L = stepLen(); tick(nextT); nextT += L; step++; }
+    while (nextT < ac.currentTime + ahead) { const L = stepLen(); tick(nextT); nextT += L; step++; }
   }
   return {
     start(ctx, m) {
@@ -176,11 +178,15 @@ const MUSIC = (() => {
       if (timer) return;
       step = 0; phrase = []; rest = 6; nextT = ac.currentTime + .1;
       master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(.6, ac.currentTime, .6);
-      timer = setInterval(schedule, 30);
+      // the clock runs in a worker, which background tabs slow down far less than the page's own timers
+      try {
+        const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 30)'], {type: 'text/javascript'})));
+        w.onmessage = schedule; timer = {stop: () => w.terminate()};
+      } catch (e) { const id = setInterval(schedule, 30); timer = {stop: () => clearInterval(id)}; }
     },
     stop() {
       if (!ac || !timer) return;
-      clearInterval(timer); timer = null;
+      timer.stop(); timer = null;
       master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(0, ac.currentTime, .25);
     },
     intensity(x) { target = Math.max(0, Math.min(1, x)); },

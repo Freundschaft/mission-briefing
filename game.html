@@ -125,7 +125,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
       <div id="clk" class="plate stat">Shift 10:00</div>
       <button class="btn plate" id="box" type="button" title="Things you kept from the ruins">Shoebox <span id="boxn">0</span></button>
       <button class="btn plate" id="snd" type="button" aria-pressed="false">Sound off</button>
-      <a class="btn plate" href="index.html">Exit</a>
+      <a class="btn plate" href="index.html" target="_top">Exit</a>
     </div>
     <div id="log" aria-live="polite"></div>
   </div>
@@ -143,7 +143,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 <div class="ov" id="end"><div class="plate">
   <h3 id="et">Shift complete</h3>
   <p id="ep"></p>
-  <div class="row"><button class="btn plate" id="keep" type="button">Keep playing</button><button class="btn plate" id="again" type="button">Try again</button><a class="btn plate" href="index.html">Back to briefing</a></div>
+  <div class="row"><button class="btn plate" id="keep" type="button">Keep playing</button><button class="btn plate" id="again" type="button">Try again</button><a class="btn plate" href="index.html" target="_top">Back to briefing</a></div>
 </div></div>
 <div class="ov" id="relic" role="dialog" aria-modal="true" aria-labelledby="rt"><div class="plate">
   <h3 id="rt">You found something</h3>
@@ -394,14 +394,18 @@ $('snd').addEventListener('click', () => {
   soundOn = !soundOn && !!ac;
   $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
   $('snd').setAttribute('aria-pressed', soundOn);
+  VOICE.use(ac);
   if (soundOn) MUSIC.start(ac, 'game'); else { MUSIC.stop(); VOICE.stop(); }
   // a radio line shown in the last few seconds while sound was still off (like the Foreman's welcome) is spoken now
   if (soundOn && unheard && performance.now() - unheard.at < 30000) { const u = unheard; VOICE.say(u.id, u.text, d => { radio = {who: u.id, t: (d || 3) + .4}; }); }
   unheard = null;
   try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); } catch (e) {}
 });
-// sound was on in the briefing: switch it on again at the first click or key press here (browsers need one)
-try {
+// opened from the briefing with sound on: keep using its audio, already unlocked, so no click is needed
+const shared = (() => { try { return parent !== window && parent.SHARED ? parent.SHARED.ac : null; } catch (e) { return null; } })();
+if (shared) { ac = shared; setTimeout(() => $('snd').click()); }
+// sound was on in the briefing but this is a fresh page: switch it on again at the first click or key press (browsers need one)
+else try {
   if (sessionStorage.getItem('snd') === '1') {
     const arm = e => {
       removeEventListener('pointerdown', arm, true); removeEventListener('keydown', arm, true);
