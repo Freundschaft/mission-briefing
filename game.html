@@ -57,6 +57,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #mm{width:192px;height:144px;image-rendering:pixelated;display:block;cursor:pointer;touch-action:none}
 #info{display:flex;gap:12px;padding:10px;align-items:flex-start;overflow:hidden}
 #pbox{width:206px;padding:0}
+#por,#pt{cursor:pointer}
 #por{width:100%;height:100%;object-fit:cover;display:block;image-rendering:pixelated}
 #pt{width:96px;height:96px;flex:none;image-rendering:pixelated;background:#0c1418;border:1px solid #3a2a22}
 #iname{font:500 20px/1.1 "Pixelify Sans",sans-serif;color:#ddd6c8;margin:2px 0 6px}
@@ -1330,6 +1331,14 @@ addEventListener('blur', () => keys.clear());
 $('keep').addEventListener('click', () => $('end').classList.remove('show'));
 $('again').addEventListener('click', () => location.reload());
 
+// click the portrait or the wireframe to jump to the selection; hold the button down to follow it
+let follow = false;
+const selPos = () => !sel ? null : sel === w ? [w.x, w.y] : (buildings.includes(sel) || isObs(sel)) ? ctr(sel) : null;
+for (const el of [$('por'), $('pt')]) {
+  el.title = 'Click to jump to the selection, hold to follow it';
+  el.addEventListener('pointerdown', e => { if (e.button !== 0 || !selPos()) return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {} follow = true; const p = selPos(); centerOn(p[0], p[1]); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { follow = false; });
+}
 /* ---------- boot ---------- */
 const view = $('view');
 function fit() {
@@ -1355,6 +1364,7 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (!$('end').classList.contains('show') && !paused) step(dt);
   drawPortrait(dt);
+  if (follow) { const p = selPos(); if (p) centerOn(p[0], p[1]); else follow = false; }
   draw();
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMini(); }
   infoT -= dt; if (infoT <= 0) { infoT = .1; drawInfo(); hud(); }
