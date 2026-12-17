@@ -77,7 +77,18 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
 #replay{left:46%;top:84%;width:24.5%;height:7%}
 #start{left:77%;top:78.5%;width:14%;height:6%}
 #cancel{left:74%;top:87.5%;width:21%;height:6.5%}
-#snd{left:1.8%;top:1.8%;height:5.5%;padding:0 1.2cqw;font:500 max(15px,1.9cqw)/1 VT323,monospace;color:#b0aa9d;text-shadow:none}
+#snd{left:1.8%;top:1.8%;height:6%;padding:0 1.4cqw 0 1cqw;display:flex;align-items:center;gap:.8cqw;font-size:max(15px,2.1cqw)}
+#snd svg{width:max(18px,2.6cqw);height:max(18px,2.6cqw)}
+#snd.off{color:#c9a48a;text-shadow:none;animation:sndpulse 1.6s ease-in-out infinite}
+@keyframes sndpulse{50%{box-shadow:0 0 1.6cqw rgba(255,60,40,.85),inset 0 0 1cqw rgba(0,0,0,.8),0 0 0 .45cqw #34322c,0 0 0 .6cqw #121110}}
+@media (prefers-reduced-motion:reduce){#snd.off{animation:none}}
+/* first screen: browsers need a click before any sound, so the briefing waits for one */
+#gate{position:absolute;inset:0;z-index:20;display:grid;place-content:center;gap:2.5cqw;text-align:center;background:#050404;cursor:pointer;transition:opacity .6s}
+#gate h1{margin:0;font:600 max(22px,4.4cqw)/1.1 "Pixelify Sans",sans-serif;color:var(--grn);letter-spacing:.08em;text-shadow:0 0 1cqw rgba(140,230,80,.6)}
+#gate p{margin:0;font-size:max(16px,2.4cqw);color:#b0aa9d;letter-spacing:.05em}
+#gate .blink{animation:blink2 1.2s infinite steps(1)}
+#gate small{font-size:max(13px,1.7cqw);color:#77736a}
+#gate.gone{opacity:0;pointer-events:none}
 
 .out .slide{visibility:hidden}
 .bare .obj .scr>*{visibility:hidden}
@@ -200,13 +211,18 @@ body.ingame>:not(#gameframe){visibility:hidden}
     </ul>
   </div></section>
 
-  <button class="btn slide" id="snd" type="button" aria-pressed="false">Sound off</button>
+  <button class="btn plate slide off" id="snd" type="button" aria-pressed="false" aria-label="Sound">Muted</button>
   <button class="btn plate slide" id="replay" type="button">Replay</button>
   <button class="btn slide" id="start" type="button">Start</button>
   <button class="btn plate slide" id="cancel" type="button">Cancel</button>
 
   <div class="crt"></div>
   <div class="fade" id="fade"></div>
+  <div id="gate" role="button" tabindex="0" aria-label="Start the briefing">
+    <h1>Incoming transmission</h1>
+    <p class="blink">Click or press any key</p>
+    <small id="gatesnd">Sound on. Mute it any time, top left.</small>
+  </div>
 
   <div class="ov" id="ov">
     <div class="pan"><div class="scr">
@@ -310,11 +326,10 @@ function whir() {
 $('snd').addEventListener('click', () => {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
   soundOn = !soundOn && !!ac;
-  $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
-  $('snd').setAttribute('aria-pressed', soundOn);
+  sndLabel();
   VOICE.use(ac);
   if (soundOn) MUSIC.start(ac, 'briefing'); else { MUSIC.stop(); VOICE.stop(); }
-  try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); } catch (e) {}
+  try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); localStorage.setItem('muted', soundOn ? '0' : '1'); } catch (e) {}
 });
 
 /* static burst on a portrait */
@@ -555,7 +570,23 @@ addEventListener('keydown', e => {
   if (e.key === ' ' && e.target === document.body) { e.preventDefault(); fast = true; if (skip) skip(); }
 });
 
-intro();
+const SPK = on => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/>' + (on ? '<path d="M11 5.5q1.5 2.5 0 5M12.8 3.8q3 4.2 0 8.4" fill="none" stroke="currentColor" stroke-width="1.4"/>' : '<path d="M11 6l4 4M15 6l-4 4" stroke="currentColor" stroke-width="1.6"/>') + '</svg>';
+const sndLabel = () => { $('snd').innerHTML = SPK(soundOn) + '<span>' + (soundOn ? 'Sound on' : 'Muted') + '</span>'; $('snd').setAttribute('aria-pressed', soundOn); $('snd').classList.toggle('off', !soundOn); };
+sndLabel();
+/* sound is on unless it was muted before; the first click or key starts it and the briefing */
+const wasMuted = (() => { try { return localStorage.getItem('muted') === '1'; } catch (e) { return false; } })();
+if (wasMuted) $('gatesnd').textContent = 'Sound is muted. Turn it on any time, top left.';
+const gate = $('gate');
+function begin(e) {
+  if (e && e.type === 'keydown' && (e.key === 'Tab' || e.key === 'Shift' || e.altKey || e.ctrlKey || e.metaKey)) return;
+  if (e) e.preventDefault();
+  removeEventListener('keydown', begin); gate.removeEventListener('pointerdown', begin);
+  if (!wasMuted && !soundOn) $('snd').click();
+  gate.classList.add('gone'); setTimeout(() => gate.remove(), 700);
+  intro();
+}
+gate.addEventListener('pointerdown', begin); addEventListener('keydown', begin);
+gate.focus();
 }
 </script>
 </body>

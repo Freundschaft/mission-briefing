@@ -106,6 +106,11 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
   .stat{font-size:18px;padding:6px 8px}
 }
 @media (prefers-reduced-motion:reduce){#fade{transition:none}}
+#snd{display:inline-flex;align-items:center;gap:6px}
+#snd svg{width:16px;height:16px;flex:none}
+#snd.off{color:#c9a48a;text-shadow:none;animation:sndpulse 1.6s ease-in-out infinite}
+@keyframes sndpulse{50%{box-shadow:0 0 10px rgba(255,60,40,.9)}}
+@media (prefers-reduced-motion:reduce){#snd.off{animation:none}}
 </style>
 </head>
 <body>
@@ -124,7 +129,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
       <div id="ups" class="plate stat">Uptime <b id="upn">--</b></div>
       <div id="clk" class="plate stat">Shift 10:00</div>
       <button class="btn plate" id="box" type="button" title="Things you kept from the ruins">Shoebox <span id="boxn">0</span></button>
-      <button class="btn plate" id="snd" type="button" aria-pressed="false">Sound off</button>
+      <button class="btn plate off" id="snd" type="button" aria-pressed="false" aria-label="Sound">Muted</button>
       <a class="btn plate" href="index.html" target="_top">Exit</a>
     </div>
     <div id="log" aria-live="polite"></div>
@@ -382,6 +387,9 @@ const mouse = {x: -1, y: -1, in: false, touch: false};
 
 /* ---------- sound ---------- */
 let ac = null, soundOn = false;
+const SPK = on => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/>' + (on ? '<path d="M11 5.5q1.5 2.5 0 5M12.8 3.8q3 4.2 0 8.4" fill="none" stroke="currentColor" stroke-width="1.4"/>' : '<path d="M11 6l4 4M15 6l-4 4" stroke="currentColor" stroke-width="1.6"/>') + '</svg>';
+const sndLabel = () => { $('snd').innerHTML = SPK(soundOn) + '<span>' + (soundOn ? 'Sound on' : 'Muted') + '</span>'; $('snd').setAttribute('aria-pressed', soundOn); $('snd').classList.toggle('off', !soundOn); };
+sndLabel();
 function tone(f, d, v, type = 'square') {
   if (!soundOn || !ac) return;
   const o = ac.createOscillator(), gn = ac.createGain(), t = ac.currentTime;
@@ -392,21 +400,21 @@ const alarm = () => { tone(440, .12, .04); setTimeout(() => tone(330, .18, .04),
 $('snd').addEventListener('click', () => {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
   soundOn = !soundOn && !!ac;
-  $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
-  $('snd').setAttribute('aria-pressed', soundOn);
+  sndLabel();
   VOICE.use(ac);
   if (soundOn) MUSIC.start(ac, 'game'); else { MUSIC.stop(); VOICE.stop(); }
   // a radio line shown in the last few seconds while sound was still off (like the Foreman's welcome) is spoken now
   if (soundOn && unheard && performance.now() - unheard.at < 30000) { const u = unheard; VOICE.say(u.id, u.text, d => { radio = {who: u.id, t: (d || 3) + .4}; }); }
   unheard = null;
-  try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); } catch (e) {}
+  try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); localStorage.setItem('muted', soundOn ? '0' : '1'); } catch (e) {}
 });
 // opened from the briefing with sound on: keep using its audio, already unlocked, so no click is needed
 const shared = (() => { try { return parent !== window && parent.SHARED ? parent.SHARED.ac : null; } catch (e) { return null; } })();
 if (shared) { ac = shared; setTimeout(() => $('snd').click()); }
 // sound was on in the briefing but this is a fresh page: switch it on again at the first click or key press (browsers need one)
 else try {
-  if (sessionStorage.getItem('snd') === '1') {
+  // on unless it was muted, also when the game is opened directly
+  if (sessionStorage.getItem('snd') !== '0' && localStorage.getItem('muted') !== '1') {
     const arm = e => {
       removeEventListener('pointerdown', arm, true); removeEventListener('keydown', arm, true);
       if (!soundOn && !(e.target && e.target.id === 'snd')) $('snd').click();
