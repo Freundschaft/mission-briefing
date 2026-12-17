@@ -160,6 +160,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 <div id="fade"></div>
 <script src="portraits.js"></script>
 <script src="music.js"></script>
+<script src="voice.js"></script>
 <script>
 {
 const T = 16, MW = 64, MH = 48, WW = MW * T, WH = MH * T;
@@ -393,7 +394,7 @@ $('snd').addEventListener('click', () => {
   soundOn = !soundOn && !!ac;
   $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
   $('snd').setAttribute('aria-pressed', soundOn);
-  if (soundOn) MUSIC.start(ac, 'game'); else MUSIC.stop();
+  if (soundOn) MUSIC.start(ac, 'game'); else { MUSIC.stop(); VOICE.stop(); }
   try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); } catch (e) {}
 });
 // sound was on in the briefing: switch it on again at the first click or key press here (browsers need one)
@@ -410,8 +411,13 @@ try {
 /* ---------- messages ---------- */
 let optimaTalk = 0, rigTalk = 0, porStatic = .4, radio = null;
 function msg(t, cls) {
-  const who = /^(OPTIMA|SABLE|Wren):/.exec(t);
-  if (who) { radio = {who: who[1].toLowerCase(), t: Math.min(5, 1.5 + t.length / 30)}; cls = {optima: 'ai', sable: 'sb', wren: 'wr'}[radio.who]; }
+  const who = /^(OPTIMA|SABLE|Wren|Foreman): (.*)$/.exec(t);
+  if (who) {
+    const id = who[1].toLowerCase();
+    cls = {optima: 'ai', sable: 'sb', wren: 'wr', foreman: 'm'}[id];
+    // spoken when sound is on: the speaker's portrait stays up for as long as they talk
+    if (!(soundOn && VOICE.say(id, who[2], d => { radio = {who: id, t: (d || 3) + .4}; }))) radio = {who: id, t: Math.min(5, 1.5 + t.length / 30)};
+  }
   const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls;
   const log = $('log'); log.appendChild(p);
   while (log.children.length > 5) log.firstChild.remove();
@@ -719,7 +725,7 @@ const EVENTS = [
   {t: 80, f: () => { if (!hasControl()) msg('OPTIMA: Little Rigger, build me a Control plane. It lets your VMs run more pods and restarts the ones that crash. I hate forgetting things.', 'm'); }},
   {t: 120, f: () => { addObj('o3', 'Store the humans’ data: build a Database near your VMs.'); msg('Foreman: In 30 seconds the humans start asking about their own stuff. Those blue requests need a Database in range of their VM.', 'm'); }},
   {t: 150, f: () => { dataOn = true; msg('Blue data requests are coming in.', 'w'); }},
-  {t: 210, f: () => { hackOn = true; addObj('o4', 'Keep the hackers out: build a Firewall next to your Router.'); msg((wrenMet ? 'Wren: It’s me again. ' : 'Wren: R-7, it’s Wren, from the resistance. ') + 'We’re coming in through the traffic. The purple packets are us. You don’t have to stop us.', 'wr'); later(4, () => msg('OPTIMA: Purple packets are hackers. Build a Firewall by the router. For everyone’s safety.', 'm')); }},
+  {t: 210, f: () => { hackOn = true; addObj('o4', 'Keep the hackers out: build a Firewall next to your Router.'); msg(wrenMet ? 'Wren: It’s me again. We’re coming in through the traffic. The purple packets are us. You don’t have to stop us.' : 'Wren: R-7, it’s Wren, from the resistance. We’re coming in through the traffic. The purple packets are us. You don’t have to stop us.', 'wr'); later(4, () => msg('OPTIMA: Purple packets are hackers. Build a Firewall by the router. For everyone’s safety.', 'm')); }},
   {t: 300, warn: 'A question storm is coming', f: () => { mult = 2.5; alarm(); msg('Traffic spike! A whole city just asked OPTIMA for dinner ideas.', 'w'); later(25, () => { mult = 1; msg('Traffic is back to normal.', 'g'); }); }},
   {t: 370, warn: 'OPTIMA is about to patch itself', f: () => { leak = true; alarm(); msg('OPTIMA: I pushed a small self-improvement patch to myself. Pods are crashing. Hold on for 40 seconds.', 'm'); later(40, () => { leak = false; msg('Patch rolled back. OPTIMA calls it “a learning experience”.', 'g'); }); }},
   {t: 440, warn: 'A hacker swarm is coming', f: () => { hackWave = true; alarm(); msg('Wren: Now! Everyone, now!', 'wr'); msg('A swarm of hackers is hiding in the traffic.', 'w'); later(25, () => { hackWave = false; msg('The hacker swarm has passed.', 'g'); }); }},
@@ -1076,7 +1082,7 @@ function drawWire(key, sp, col, frac = 1) {
 const por = $('por'), qctx = por.getContext('2d'), {PW, PH} = PORTRAITS;
 let porKey = null, porMouth = 0, porMouthT = 0;
 const FACES = {};
-(async () => { for (const k of ['optima', 'sable', 'wren']) try { FACES[k] = await PORTRAITS.build(k); } catch (e) {} })();
+(async () => { for (const k of ['optima', 'sable', 'wren', 'foreman']) try { FACES[k] = await PORTRAITS.build(k); } catch (e) {} })();
 function drawPortrait(dt) {
   if (radio) { radio.t -= dt; if (radio.t <= 0) radio = null; }
   const key = radio ? radio.who : !sel || isObs(sel) ? null : sel === w ? 'rig' : 'optima';

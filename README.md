@@ -32,6 +32,8 @@ Answered requests earn tokens. Hover any command for an explanation; the selecte
 
 Switch the sound on for the soundtrack: original music synthesised live in the browser (`music.js`): OPTIMA’s lounge band playing a swinging noir boogie, slow and smoky in the briefing, faster and harder in the game when traffic storms, hacker swarms and rush hour hit.
 
+With sound on, the characters speak too. The voices are pre-rendered MP3s in `voices/`, made with [Piper](https://github.com/OHF-Voice/piper1-gpl) and its LJSpeech voice (trained on the public-domain [LJ Speech](https://keithito.com/LJ-Speech-Dataset/) recordings); each character gets its own pitch, speed and effects. After changing a spoken line, run `tools/voices.py` (see the notes at the top of that file) to make its voice again.
+
 Keep uptime at 95% or more through a ten-minute shift with question storms, OPTIMA patching itself, a hacker swarm and rush hour.
 
 Controls: left-click or drag a box to select; right-click the ground to move, a tree or ruin to clear it, an unfinished building to build it, or a broken VM to repair it. Hotkeys follow the command card (M, S, B, C to clear, then R/V/C/D/A/F/M to build; P adds a pod to a selected VM; Esc cancels). Arrow keys, the screen edges or the minimap move the view; Space centres on the Rigger. On touch screens, tap to select, tap again to give the order, and drag to pan.

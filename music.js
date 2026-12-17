@@ -183,6 +183,8 @@ const MUSIC = (() => {
       clearInterval(timer); timer = null;
       master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(0, ac.currentTime, .25);
     },
-    intensity(x) { target = Math.max(0, Math.min(1, x)); }
+    intensity(x) { target = Math.max(0, Math.min(1, x)); },
+    // quieter while someone speaks
+    duck(on) { if (ac && timer) master.gain.setTargetAtTime(on ? .22 : .6, ac.currentTime, on ? .08 : .5); }
   };
 })();

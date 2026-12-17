@@ -218,6 +218,7 @@ body{background:#030303;color:var(--txt);display:grid;place-items:center;overflo
 
 <script src="portraits.js"></script>
 <script src="music.js"></script>
+<script src="voice.js"></script>
 <script>
 {
 /* curved tile wall */
@@ -309,7 +310,7 @@ $('snd').addEventListener('click', () => {
   soundOn = !soundOn && !!ac;
   $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
   $('snd').setAttribute('aria-pressed', soundOn);
-  if (soundOn) MUSIC.start(ac, 'briefing'); else MUSIC.stop();
+  if (soundOn) MUSIC.start(ac, 'briefing'); else { MUSIC.stop(); VOICE.stop(); }
   try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); } catch (e) {}
 });
 
@@ -386,6 +387,7 @@ function fill(s, who) {
   s.tag.textContent = cast[who].name;
 }
 function reset() {
+  VOICE.stop();
   talk(null, false);
   for (const k in slots) { slots[k].el.getAnimations().forEach(a => a.cancel()); slots[k].rig.getAnimations().forEach(a => a.cancel()); slots[k].rig.classList.remove('in', 'moving'); slots[k].el.classList.remove('on', 'talk'); slots[k].face.innerHTML = ''; slots[k].tag.textContent = ''; slots[k].fr = null; }
   say.innerHTML = '';
@@ -407,17 +409,23 @@ async function play() {
       rest.textContent = ln.text;
       talk(s, true);
       fast = reduce;
+      // with sound on the line is spoken, and the typing keeps pace with the voice
+      const voice = soundOn && VOICE.has(ln.who, ln.text) ? VOICE.play(ln.who, ln.text) : null;
+      const dur = voice ? await voice.duration : 0;
+      const per = dur ? Math.max(18, Math.min(70, dur * 900 / ln.text.length)) : 30;
       for (let i = 0; i < ln.text.length; i++) {
         if (fast) { t.textContent = ln.text; rest.textContent = ''; say.scrollTop = say.scrollHeight; break; }
         t.textContent = ln.text.slice(0, i + 1); rest.textContent = ln.text.slice(i + 1);
         // keep the line being typed in view when the text is longer than the box
         const c = say.querySelector('.caret'); if (c.offsetTop + c.offsetHeight > say.scrollTop + say.clientHeight) say.scrollTop = c.offsetTop + c.offsetHeight - say.clientHeight + 8;
-        if (i % 2 === 0 && ln.text[i] !== ' ') beep(880 + Math.random() * 300, .03, .02);
-        await new Promise(r => setTimeout(r, 30));
+        if (!voice && i % 2 === 0 && ln.text[i] !== ' ') beep(880 + Math.random() * 300, .03, .02);
+        await new Promise(r => setTimeout(r, per));
         if (id !== run) stop();
       }
+      if (voice) await new Promise(res => { skip = () => { VOICE.stop(); }; voice.done.then(() => { skip = null; res(); }); });
+      if (id !== run) stop();
       talk(s, false);
-      await wait(1400 + ln.text.length * 22, id);
+      await wait(voice ? 700 : 1400 + ln.text.length * 22, id);
     }
     say.innerHTML = '<p class="end">End of Briefing.</p>';
     const on = Object.values(slots).filter(s => s.el.classList.contains('on'));
