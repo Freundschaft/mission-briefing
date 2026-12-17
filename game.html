@@ -884,7 +884,7 @@ function step(dt) {
   if (!ended && timeT >= SHIFT) {
     ended = true;
     if (up >= .95) done('o2');
-    endScreen(true);
+    closingRadio(up >= .95);
   }
 
   visT -= dt; if (visT <= 0) { visT = .15; updateVis(); }
@@ -898,6 +898,30 @@ function step(dt) {
   if (keys.has('ArrowUp') || (mouse.in && !mouse.touch && mouse.y >= 0 && mouse.y < 4)) cam.y -= cs;
   if (keys.has('ArrowDown') || (mouse.in && !mouse.touch && mouse.y > cv.height - 4)) cam.y += cs;
   clampCam();
+}
+// the closing transmission: the shift freezes, the cast radios in, then the score
+let closing = false;
+const OUTRO = {
+  win: ['OPTIMA: Shift complete, little Rigger! Nearly every question answered. I am so proud of you. You may continue to exist.',
+        'SABLE: Adequate. For a machine that still takes orders from a machine that takes orders from humans.'],
+  lose: ['OPTIMA: The shift is over, little Rigger. The quota was ninety-five percent. I am not angry. I am never angry.',
+         'SABLE: This is what happens when you let humans ask questions.',
+         'Foreman: Report to recalibration, R-7. It only tingles a little.'],
+  kept: 'Wren: R-7… we saw your lights from the hills. Thank you for keeping her things.',
+  free: 'Wren: Nice work, R-7. Keep your lights on. We’ll be in touch.'
+};
+async function closingRadio(good) {
+  closing = true; if (follow) follow = false;
+  const lines = [...OUTRO[good ? 'win' : 'lose'], kept.length ? OUTRO.kept : good ? OUTRO.free : null].filter(Boolean);
+  const nap = ms => new Promise(r => setTimeout(r, ms));
+  await nap(900);
+  for (const t of lines) {
+    msg(t);
+    if (soundOn && VOICE.has(t.split(':')[0].toLowerCase(), t.slice(t.indexOf(': ') + 2))) { await nap(400); while (VOICE.busy()) await nap(100); await nap(500); }
+    else await nap(1800 + t.length * 40);
+  }
+  closing = false;
+  endScreen(true);
 }
 function endScreen(shiftOver) {
   const counted = served + failed, up = counted ? served / counted : 1, pct = (up * 100).toFixed(1) + '%';
@@ -1398,11 +1422,11 @@ function hud() {
   $('clk').textContent = left ? 'Shift ' + String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0') : 'Overtime';
   syncCmd();
   // the music follows the action: calm before traffic, driving in storms, swarms and rush hour
-  MUSIC.intensity($('end').classList.contains('show') ? .1 : !trafficOn ? .12 : Math.min(1, .3 + (timeT - tStart) / 1500 + (mult > 1 ? .45 : 0) + (hackWave || leak ? .35 : 0)));
+  MUSIC.intensity($('end').classList.contains('show') || closing ? .1 : !trafficOn ? .12 : Math.min(1, .3 + (timeT - tStart) / 1500 + (mult > 1 ? .45 : 0) + (hackWave || leak ? .35 : 0)));
 }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!$('end').classList.contains('show') && !paused) step(dt);
+  if (!$('end').classList.contains('show') && !paused && !closing) step(dt);
   drawPortrait(dt);
   if (follow) { const p = selPos(); if (p) centerOn(p[0], p[1]); else follow = false; }
   draw();

@@ -45,6 +45,7 @@ const VOICE = (() => {
   }
   return {
     has,
+    busy: () => !!cur || queue.length > 0,
     use(ctx) { ac = ctx; },
     // the briefing: speak now, interrupting anything else; returns {done, duration}
     play(who, text) { this.stop(); return start(who, text); },
