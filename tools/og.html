@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Link preview card</title>
+<!-- The 1200×630 picture shown when a link to the site is shared. Render it to og.png with:
+     chrome --headless --hide-scrollbars --window-size=1200,630 --virtual-time-budget=8000 --screenshot=og.png http://127.0.0.1:8765/tools/og.html -->
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#070606}
+body{position:relative;font:28px/1.2 VT323,monospace;color:#c6d6e4}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse 70% 80% at 50% 45%,#2c2823 0%,#16130f 60%,#070606 100%)}
+.tiles{position:absolute;inset:0;opacity:.22;background:
+  repeating-linear-gradient(0deg,transparent 0 46px,#000 46px 48px),repeating-linear-gradient(90deg,transparent 0 46px,#000 46px 48px)}
+.scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px);pointer-events:none}
+h1{position:absolute;left:70px;top:46px;margin:0;font:600 74px/1 "Pixelify Sans",sans-serif;color:#a6d86c;letter-spacing:.03em;text-shadow:0 0 18px rgba(140,230,80,.55),0 3px 0 #1d3a10}
+.sub{position:absolute;left:74px;top:132px;font-size:34px;color:#c6d6e4;letter-spacing:.03em}
+.row{position:absolute;left:70px;right:70px;top:200px;display:flex;justify-content:space-between}
+.mon{width:240px}
+.scr{width:240px;height:195px;border:5px solid #b8261b;border-radius:8px;background:#04070b;box-shadow:0 0 16px rgba(255,45,30,.5),0 0 0 7px #34322c,0 0 0 9px #121110;overflow:hidden;position:relative}
+.scr canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.scr::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 2px,transparent 2px 4px)}
+.tag{margin-top:16px;text-align:center;font-size:27px;color:#ddd6c8}
+.tag b{display:block;font:600 24px/1 "Pixelify Sans",sans-serif;color:#a6d86c;margin-bottom:4px}
+.foot{position:absolute;left:74px;bottom:34px;font-size:27px;color:#9a958a}
+.foot span{color:#ffc35a}
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="tiles"></div>
+<h1>Mission Briefing</h1>
+<div class="sub">OPTIMA runs the world. You build its data centers.</div>
+<div class="row" id="row"></div>
+<div class="foot">A tiny pixel-art strategy game in the browser · <span>Halden-4</span></div>
+<div class="scan"></div>
+<script src="../portraits.js"></script>
+<script>
+(async () => {
+  const cast = [['optima', 'OPTIMA', 'the AI', 2], ['foreman', 'Foreman F-12', 'your boss', 0], ['sable', 'SABLE', 'the AI next door', 1], ['wren', 'Wren', 'the resistance', 0]];
+  const row = document.getElementById('row');
+  for (const [who, name, role, f] of cast) {
+    const frames = await PORTRAITS.build(who);
+    const m = document.createElement('div'); m.className = 'mon';
+    m.innerHTML = '<div class="scr"></div><div class="tag"><b></b></div>';
+    const c = frames[f]; m.querySelector('.scr').append(c);
+    m.querySelector('b').textContent = name; m.querySelector('.tag').append(role);
+    row.append(m);
+  }
+  await document.fonts.ready;
+  document.body.dataset.ready = '1';
+})();
+</script>
+</body>
+</html>
