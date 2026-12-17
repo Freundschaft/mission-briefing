@@ -1,94 +1,131 @@
 /* Generative background music, synthesised live with Web Audio: no recordings.
-   Dark sci-fi in D minor: a slow chord loop (Dm, Bb, Gm, Am) under a low drone.
-   'briefing' mood: pads and sparse bells. 'game' mood: adds a bass pulse and an arpeggio,
-   and drums come in as MUSIC.intensity(0..1) rises. */
+   OPTIMA's lounge band: a swinging noir boogie over a 12-bar blues in D minor.
+   Walking upright bass, brushed ride cymbal, jazz piano chords, a vibraphone that improvises,
+   and now and then a little robot voice that echoes it.
+   'briefing' mood: slow and smoky. 'game' mood: speeds up and plays harder as MUSIC.intensity(0..1) rises. */
 const MUSIC = (() => {
-  const CH = [[50, 53, 57], [46, 50, 53], [43, 46, 50], [45, 48, 52]];
-  const ARP = [0, 2, 4, 2, 1, 3, 5, 3, 0, 4, 2, 5, 1, 3, 2, 4];
-  const BPM = 84, S16 = 60 / BPM / 4, BAR = 16, CHORD_BARS = 2;
+  // chords as [bass root, voicing]; 12 bars: i i i i | iv iv | i i | bVI7 V7 | i V7
+  const Dm7 = [38, [53, 57, 60, 64]], Gm7 = [43, [53, 58, 62, 65]], Bb7 = [46, [56, 58, 62, 65]], A7 = [45, [55, 61, 64, 67]], Dm6 = [38, [53, 57, 59, 62]];
+  const FORM = [Dm7, Dm6, Dm7, Dm6, Gm7, Gm7, Dm7, Dm6, Bb7, A7, Dm7, A7];
+  const BLUES = [0, 3, 5, 6, 7, 10];                       // D minor blues scale, from D
+  const STEPS = 12;                                        // a bar is 4 beats of 3 swung triplet steps
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   let ac = null, master, bus, dly, noise, timer = null, mood = 'briefing', inten = 0, target = 0, step = 0, nextT = 0;
+  let phrase = [], rest = 4, last = 62, comp = [0, 5];
 
   function setup(ctx) {
     ac = ctx;
     master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
-    // a generated hall reverb
-    const verb = ac.createConvolver(), len = ac.sampleRate * 3, ir = ac.createBuffer(2, len, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5); }
+    const verb = ac.createConvolver(), len = ac.sampleRate * 2.2, ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     verb.buffer = ir;
-    const wet = ac.createGain(); wet.gain.value = .35; verb.connect(wet); wet.connect(master);
+    const wet = ac.createGain(); wet.gain.value = .28; verb.connect(wet); wet.connect(master);
     bus = ac.createGain(); bus.connect(master); bus.connect(verb);
-    // a dotted echo for the arpeggio and bells
-    dly = ac.createDelay(1); dly.delayTime.value = S16 * 3;
+    dly = ac.createDelay(1); dly.delayTime.value = .27;
     const fb = ac.createGain(), damp = ac.createBiquadFilter();
-    fb.gain.value = .38; damp.type = 'lowpass'; damp.frequency.value = 2200;
+    fb.gain.value = .25; damp.type = 'lowpass'; damp.frequency.value = 1800;
     dly.connect(damp); damp.connect(fb); fb.connect(dly); damp.connect(bus);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   }
+  const bpm = () => mood === 'game' ? 100 + inten * 26 : 88;
+  const stepLen = () => 60 / bpm() / 3;
   function env(g, t, a, peak, hold, r) {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a);
     g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(.0001, t + a + hold + r);
   }
-  function osc(type, m, t, end, dest, detune = 0) {
-    const o = ac.createOscillator(); o.type = type; o.frequency.value = hz(m); o.detune.value = detune;
-    o.connect(dest); o.start(t); o.stop(end); return o;
-  }
-  function pad(notes, t, dur) {
-    const lp = ac.createBiquadFilter(), g = ac.createGain(), base = mood === 'game' ? 600 + inten * 1400 : 520;
-    lp.type = 'lowpass'; lp.Q.value = 2;
-    lp.frequency.setValueAtTime(base * .6, t); lp.frequency.linearRampToValueAtTime(base * 1.4, t + dur * .5); lp.frequency.linearRampToValueAtTime(base * .7, t + dur);
-    env(g, t, dur * .3, .045, dur * .45, dur * .5); lp.connect(g); g.connect(bus);
-    for (const n of notes) for (const d of [-7, 6]) osc('sawtooth', n, t, t + dur * 1.3, lp, d);
-  }
-  function drone(m, t, dur) { const g = ac.createGain(); env(g, t, 1.5, .09, dur - 1.5, 1.5); g.connect(master); osc('sine', m, t, t + dur + 1.6, g); }
+  function osc(type, f, t, end, dest) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(dest); o.start(t); o.stop(end); return o; }
+
+  // upright bass: a round triangle with a thump at the start
   function bass(m, t, d, v) {
     const g = ac.createGain(), lp = ac.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(140, t + d);
-    env(g, t, .005, v, d * .3, d * .7); lp.connect(g); g.connect(master); osc('sawtooth', m, t, t + d + .05, lp);
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(1100, t); lp.frequency.exponentialRampToValueAtTime(260, t + .12);
+    env(g, t, .006, v, d * .25, d * .9); lp.connect(g); g.connect(master);
+    osc('triangle', hz(m), t, t + d * 1.3, lp); osc('sine', hz(m - 12), t, t + d * 1.3, lp);
   }
-  function pluck(m, t, v, type) { const g = ac.createGain(); env(g, t, .004, v, .02, .25); g.connect(bus); g.connect(dly); osc(type, m, t, t + .35, g); }
-  function bell(m, t) {
-    const g = ac.createGain(), h = ac.createGain(); env(g, t, .005, .05, .05, 2.5); h.gain.value = .3; h.connect(g); g.connect(bus); g.connect(dly);
-    osc('sine', m, t, t + 3, g); const o = osc('sine', m, t, t + 3, h); o.frequency.value = hz(m) * 2.76;
+  // electric-piano chord stab: sine pairs with a soft bell on top
+  function piano(notes, t, v) {
+    const g = ac.createGain(), lp = ac.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2400; env(g, t, .008, v, .05, .7); lp.connect(g); g.connect(bus);
+    for (const n of notes) { osc('sine', hz(n), t, t + 1, lp); const h = ac.createGain(); h.gain.value = .18; h.connect(lp); osc('sine', hz(n) * 4, t, t + .4, h); }
   }
-  function kick(t, v) {
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(38, t + .16);
-    env(g, t, .002, v, .03, .2); o.connect(g); g.connect(master); o.start(t); o.stop(t + .3);
+  // vibraphone: sine with a gentle tremolo and a metallic overtone
+  function vibes(m, t, d, v) {
+    const g = ac.createGain(), trem = ac.createGain(), lfo = ac.createOscillator(), depth = ac.createGain();
+    env(g, t, .004, v, d * .3, 1.1); trem.gain.value = 1; lfo.frequency.value = 5.5; depth.gain.value = .35;
+    lfo.connect(depth); depth.connect(trem.gain); g.connect(trem); trem.connect(bus); trem.connect(dly);
+    lfo.start(t); lfo.stop(t + d + 1.3);
+    osc('sine', hz(m), t, t + d + 1.3, g);
+    const h = ac.createGain(); h.gain.value = .22; h.connect(g); osc('sine', hz(m) * 4, t, t + .5, h);
   }
-  function hiss(t, v, hp, d) {
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    s.buffer = noise; f.type = 'highpass'; f.frequency.value = hp; env(g, t, .001, v, .005, d);
-    s.connect(f); f.connect(g); g.connect(bus); s.start(t, Math.random() * .5); s.stop(t + d + .05);
+  // the robot: a short square blip, a little out of tune on purpose
+  function robot(m, t, v) {
+    const g = ac.createGain(), bp = ac.createBiquadFilter(), o = ac.createOscillator();
+    bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 3; env(g, t, .002, v, .03, .06);
+    o.type = 'square'; o.frequency.setValueAtTime(hz(m + 12) * 1.03, t); o.frequency.exponentialRampToValueAtTime(hz(m + 12), t + .05);
+    o.connect(bp); bp.connect(g); g.connect(bus); o.start(t); o.stop(t + .15);
+  }
+  function hiss(t, v, type, f, d, q = 1) {
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q; env(g, t, .002, v, .005, d);
+    s.connect(fl); fl.connect(g); g.connect(bus); s.start(t, Math.random() * .5); s.stop(t + d + .05);
+  }
+  function ride(t, v) { hiss(t, v, 'highpass', 6500, .28); const g = ac.createGain(); env(g, t, .001, v * .25, .01, .35); g.connect(bus); osc('square', 5200, t, t + .4, g); osc('square', 7400, t, t + .4, g); }
+  function kick(t, v) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(45, t + .12); env(g, t, .002, v, .02, .16); o.connect(g); g.connect(master); o.start(t); o.stop(t + .25); }
+
+  // the vibraphone makes up short phrases from the blues scale, with breaths in between
+  function newPhrase() {
+    const n = 3 + Math.floor(Math.random() * (mood === 'game' ? 4 + inten * 4 : 4)), out = [];
+    let deg = Math.max(0, BLUES.findIndex(s => (last - 62 + 120) % 12 === s)), oct = last >= 74 ? 74 : 62;
+    for (let i = 0; i < n; i++) {
+      deg += [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)];
+      if (deg < 0) { deg += 6; oct -= 12; } if (deg > 5) { deg -= 6; oct += 12; }
+      oct = Math.max(62, Math.min(74, oct));
+      out.push(oct + BLUES[deg]);
+    }
+    return out;
   }
   function tick(t) {
-    const bar = Math.floor(step / BAR), s = step % BAR, ch = CH[Math.floor(bar / CHORD_BARS) % CH.length];
-    if (s === 0 && bar % CHORD_BARS === 0) { const dur = S16 * BAR * CHORD_BARS; pad(ch, t, dur); drone(ch[0] - 24, t, dur); }
-    if (mood === 'briefing') {
-      if (s % 4 === 0 && Math.random() < .18) bell(ch[Math.floor(Math.random() * 3)] + 24, t);
-      if (s === 8 && Math.random() < .3) hiss(t, .012, 3000, 1.2);
-      return;
+    const L = stepLen(), bar = Math.floor(step / STEPS), s = step % STEPS, beat = Math.floor(s / 3), sub = s % 3;
+    const [root, voicing] = FORM[bar % FORM.length], next = FORM[(bar + 1) % FORM.length][0];
+    const game = mood === 'game', hot = game ? inten : .15;
+    // walking bass, one note a beat: root, third or fifth, something on the way, then a step into the next chord
+    if (sub === 0) {
+      const third = root + (Math.random() < .5 ? 5 : 10), walk = [root, root + (Math.random() < .5 ? 3 : 7), third > 45 && Math.random() < .3 ? third - 12 : third, next + (Math.random() < .5 ? -1 : 1)];
+      bass(walk[beat], t, L * 3, .16 + hot * .05);
     }
-    const tones = [...ch, ...ch.map(n => n + 12)];
-    if (inten > .15) pluck(tones[ARP[s]] + 12, t, .018 + inten * .03, inten > .6 ? 'square' : 'triangle');
-    if (s % 2 === 0) bass(ch[0] - 12 + (s % 8 === 6 ? 12 : 0), t, S16 * 1.8, .035 + inten * .04);
-    if (inten > .35 && s % 4 === 0) kick(t, .12 + inten * .1);
-    if (inten > .55 && s % 4 === 2) hiss(t, .016 + inten * .02, 7000, .05);
-    if (inten > .8 && (s === 4 || s === 12)) hiss(t, .05, 1500, .18);
+    // ride cymbal: ding, ding-da, ding, ding-da; hi-hat chick on 2 and 4
+    if (sub === 0) ride(t, .02 + hot * .02);
+    if (sub === 2 && (beat === 1 || beat === 3)) ride(t, .014 + hot * .015);
+    if (sub === 0 && (beat === 1 || beat === 3)) hiss(t, .03 + hot * .02, 'bandpass', 3500, .05, 2);
+    if (game && inten > .45 && sub === 0 && (beat === 0 || (beat === 2 && Math.random() < .5))) kick(t, .1 + inten * .1);
+    if (game && inten > .7 && sub === 0 && (beat === 1 || beat === 3)) hiss(t, .06, 'bandpass', 1800, .16, .7);
+    // piano comping: a new rhythm every bar
+    if (s === 0) comp = [[0, 5], [2, 8], [3, 11], [5, 11], [5, 8], [2, 6, 11]][Math.floor(Math.random() * 6)];
+    if (comp.includes(s)) piano(voicing, t, .028 + hot * .02);
+    // the vibraphone improvises on the swung eighths
+    if (sub === 0 || sub === 2) {
+      if (!phrase.length) { if (rest > 0) rest--; else phrase = newPhrase(); }
+      else {
+        const m = phrase.shift(); last = m;
+        vibes(m, t, phrase.length ? L * 2 : L * 5, .05 + hot * .02);
+        if (Math.random() < (game ? .18 + inten * .3 : .12)) robot(m, t + L * 1.5, .022);
+        if (!phrase.length) rest = 3 + Math.floor(Math.random() * (game ? 6 - inten * 4 : 8));
+      }
+    }
   }
   function schedule() {
-    inten += (target - inten) * .04;
+    inten += (target - inten) * .03;
     if (nextT < ac.currentTime - .2) nextT = ac.currentTime + .05;   // the tab was asleep: skip ahead instead of playing a pile-up
-    while (nextT < ac.currentTime + .15) { tick(nextT); nextT += S16; step++; }
+    while (nextT < ac.currentTime + .15) { const L = stepLen(); tick(nextT); nextT += L; step++; }
   }
   return {
     start(ctx, m) {
       if (!ac) setup(ctx);
       if (m) mood = m;
       if (timer) return;
-      step = 0; nextT = ac.currentTime + .1;
-      master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(.55, ac.currentTime, .8);
+      step = 0; phrase = []; rest = 6; nextT = ac.currentTime + .1;
+      master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(.6, ac.currentTime, .6);
       timer = setInterval(schedule, 30);
     },
     stop() {

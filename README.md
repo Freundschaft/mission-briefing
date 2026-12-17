@@ -30,7 +30,7 @@ Press **Start** at the end of the briefing to land on Halden-4 (`game.html`). Th
 
 Answered requests earn tokens. Hover any command for an explanation; the selected building appears as a green wireframe, and an animated portrait shows OPTIMA, or the Rigger itself.
 
-Switch the sound on for the soundtrack: original music synthesised live in the browser (`music.js`), quiet and ominous in the briefing, building up in the game when traffic storms, hacker swarms and rush hour hit.
+Switch the sound on for the soundtrack: original music synthesised live in the browser (`music.js`): OPTIMA’s lounge band playing a swinging noir boogie, slow and smoky in the briefing, faster and harder in the game when traffic storms, hacker swarms and rush hour hit.
 
 Keep uptime at 95% or more through a ten-minute shift with question storms, OPTIMA patching itself, a hacker swarm and rush hour.
 
