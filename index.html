@@ -510,7 +510,7 @@ async function intro() {
 async function outro(next) {
   if (busy) return;
   busy = true;
-  run++; talk(null, false);
+  run++; talk(null, false); VOICE.stop();
   if (skip) skip();
   stage.classList.add('bare');
   say.innerHTML = '';
