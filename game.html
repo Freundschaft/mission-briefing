@@ -593,6 +593,22 @@ function orderWork(b, type) {
   w.task = {type, b, phase: 'toSite'}; w.path = p; w.work = false; rigTalk = .5; tone(620, .05, .03);
 }
 function stop() { w.task = null; w.path = []; w.work = false; }
+// the Rigger answers when selected or given an order (spoken with sound on; tools/voices.py voices these lines)
+const BARKS = {
+  select: ['Rigger: R-7 here.', 'Rigger: Yes, boss?', 'Rigger: Awaiting instructions.', 'Rigger: Still functional!', 'Rigger: Beep. I mean, yes?'],
+  move: ['Rigger: On my way.', 'Rigger: Rolling out.', 'Rigger: Wheels turning.', 'Rigger: Going, going.', 'Rigger: Right away.'],
+  build: ['Rigger: I’ll build it.', 'Rigger: One server, coming up.', 'Rigger: Constructing.', 'Rigger: For OPTIMA!', 'Rigger: Hard hat on.'],
+  clear: ['Rigger: Clearing it.', 'Rigger: Sorry, little trees.', 'Rigger: Making room.', 'Rigger: Demolition time.', 'Rigger: Nobody lives here. Anymore.'],
+  repair: ['Rigger: Patching it up.', 'Rigger: On it.', 'Rigger: Fixing the VM.', 'Rigger: Have you tried turning it off and on?', 'Rigger: Repairs, my favourite.'],
+  poke: ['Rigger: Please stop poking me.', 'Rigger: I am a precision instrument.', 'Rigger: My warranty does not cover this.', 'Rigger: Is this about the quota?', 'Rigger: I have feelings. Probably.']
+};
+let lastBark = '', pokes = [];
+function bark(kind) {
+  if (!soundOn) return;
+  if (kind === 'select') { const now = performance.now(); pokes = pokes.filter(t => now - t < 3000); pokes.push(now); if (pokes.length >= 4) kind = 'poke'; }
+  const opts = BARKS[kind].filter(s => s !== lastBark), s = opts[Math.floor(Math.random() * opts.length)];
+  lastBark = s; VOICE.bark('rigger', s.slice(8), d => { rigTalk = d; });
+}
 const isObs = o => !!o && !!o.kind && obs.get(idx(o.x, o.y)) === o;
 const OBS_INFO = {
   tree: ['Pine trees', 'Old pines. OPTIMA does not need oxygen.'], dead: ['Dead tree', 'Grey and leafless. Nothing has lived in it for years.'],
@@ -690,12 +706,12 @@ $('sbx').addEventListener('click', () => { $('shoebox').classList.remove('show')
 function nextObs(o) { let best = null, bd = 3.5; for (const n of obs.values()) { if (n.kind !== o.kind || !explored[idx(n.x, n.y)]) continue; const d = Math.hypot(n.x - o.x, n.y - o.y); if (d < bd) { bd = d; best = n; } } return best; }
 function smart(tx, ty) {
   if (!inb(tx, ty)) return;
-  const o = obs.get(idx(tx, ty)); if (o && explored[idx(tx, ty)]) { orderClear(o); flash(o); return; }
+  const o = obs.get(idx(tx, ty)); if (o && explored[idx(tx, ty)]) { orderClear(o); flash(o); bark('clear'); return; }
   const b = bAt[idx(tx, ty)];
-  if (b && !b.done) { orderWork(b, 'build'); flash(b); }
-  else if (b && needsRepair(b)) { orderWork(b, 'repair'); flash(b); }
-  else if (b) { orderMove(tx, ty); flash(b); }
-  else orderMove(tx, ty);
+  if (b && !b.done) { orderWork(b, 'build'); flash(b); bark('build'); }
+  else if (b && needsRepair(b)) { orderWork(b, 'repair'); flash(b); bark('repair'); }
+  else if (b) { orderMove(tx, ty); flash(b); bark('move'); }
+  else { orderMove(tx, ty); bark('move'); }
 }
 function canPlace(type, x, y) {
   const d = DEF[type], [wx, wy] = wt();
@@ -710,7 +726,7 @@ function place(type, x, y) {
   if (credits < d.cost) { msg('Not enough tokens.'); tone(160, .15, .04); return false; }
   if (!canPlace(type, x, y)) { msg("Can't build there."); tone(160, .15, .04); return false; }
   credits -= d.cost; const b = addB(type, x, y, false);
-  orderWork(b, 'build'); return true;
+  orderWork(b, 'build'); bark('build'); return true;
 }
 function cancelBuild(b) { if (b.done) return; credits += Math.floor(DEF[b.type].cost * .75); if (w.task && w.task.b === b) stop(); removeB(b); sel = null; msg(DEF[b.type].name + ' cancelled. 75% of the tokens returned.'); renderCmd(); }
 // would a building placed here connect to the network?
@@ -1191,7 +1207,7 @@ function renderCmd() {
     {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }, tip: 'Stop whatever the Rigger is doing.', icon: 'stop'},
     {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }, tip: 'Open the build menu.', icon: 'build', active: () => !!w.task && w.task.type === 'build'},
     {label: 'Clear', key: 'C', act: () => { mode = 'clear'; renderCmd(); }, tip: 'Clear a tree or a ruin to make room. Trees give 2 tokens of salvage, ruins 10.', icon: 'clear', active: () => !!w.task && w.task.type === 'clear'}];
-  else if (isObs(sel)) { const o = sel; cmds = [{label: 'Clear', key: 'C', act: () => { orderClear(o); flash(o); }, icon: 'clear', tip: 'Send the Rigger to clear this. ' + (o.kind === 'tree' ? 'Trees give 2 tokens of salvage.' : 'Ruins give 10 tokens of salvage, and sometimes something else.'), active: () => !!w.task && w.task.type === 'clear' && w.task.b === o}]; }
+  else if (isObs(sel)) { const o = sel; cmds = [{label: 'Clear', key: 'C', act: () => { orderClear(o); flash(o); bark('clear'); }, icon: 'clear', tip: 'Send the Rigger to clear this. ' + (o.kind === 'tree' ? 'Trees give 2 tokens of salvage.' : 'Ruins give 10 tokens of salvage, and sometimes something else.'), active: () => !!w.task && w.task.type === 'clear' && w.task.b === o}]; }
   else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel), tip: 'Tear down this unfinished building and get 75% of its tokens back.', icon: 'cancel'}];
   else if (sel && sel.type === 'vm') { const v = sel; cmds = [{label: 'Add pod', key: 'P', cost: 25, act: () => deployPod(v), tip: 'Start another pod on this VM, so it can answer one more request at a time. Up to 4 pods per VM.', icon: 'pod',
     need: () => !hasControl() ? 'Needs a Control plane' : v.hacked ? 'Patch the VM first' : v.pods.length >= 4 ? 'VM is full' : null}]; }
@@ -1299,18 +1315,18 @@ cv.addEventListener('pointercancel', () => { down = null; });
 function boxRect(d) { const ex = mouse.x + cam.x, ey = mouse.y + cam.y; return [Math.min(d.wx, ex), Math.min(d.wy, ey), Math.max(d.wx, ex), Math.max(d.wy, ey)]; }
 function boxSelect(d) {
   const [x0, y0, x1, y1] = boxRect(d);
-  if (w.x + 6 > x0 && w.x - 6 < x1 && w.y + 5 > y0 && w.y - 10 < y1) { sel = w; tone(700, .05, .03); }
+  if (w.x + 6 > x0 && w.x - 6 < x1 && w.y + 5 > y0 && w.y - 10 < y1) { sel = w; tone(700, .05, .03); bark('select'); }
   else sel = buildings.find(b => explored[idx(b.x, b.y)] && b.x * T < x1 && (b.x + b.w) * T > x0 && b.y * T < y1 && (b.y + b.h) * T > y0) || null;
   menu = 'main'; renderCmd();
 }
 function click(btn, touch) {
   const wx = mouse.x + cam.x, wy = mouse.y + cam.y, tx = Math.floor(wx / T), ty = Math.floor(wy / T);
   if (mode === 'place') { if (btn === 2) { mode = null; placing = null; } else { const [gx, gy] = ghostTile(); if (place(placing, gx, gy)) { mode = null; placing = null; menu = 'main'; } } renderCmd(); return; }
-  if (mode === 'move') { if (btn !== 2) orderMove(tx, ty); mode = null; renderCmd(); return; }
-  if (mode === 'clear') { const o = obs.get(idx(tx, ty)); if (btn !== 2) { if (o && explored[idx(tx, ty)]) { orderClear(o); flash(o); } else msg('Pick a tree or a ruin.'); } mode = null; renderCmd(); return; }
+  if (mode === 'move') { if (btn !== 2) { orderMove(tx, ty); bark('move'); } mode = null; renderCmd(); return; }
+  if (mode === 'clear') { const o = obs.get(idx(tx, ty)); if (btn !== 2) { if (o && explored[idx(tx, ty)]) { orderClear(o); flash(o); bark('clear'); } else msg('Pick a tree or a ruin.'); } mode = null; renderCmd(); return; }
   if (btn === 2) { if (sel === w) smart(tx, ty); return; }
   const hitW = Math.abs(wx - w.x) < 9 && wy > w.y - 12 && wy < w.y + 6;
-  if (hitW) { sel = w; menu = 'main'; tone(700, .05, .03); renderCmd(); return; }
+  if (hitW) { sel = w; menu = 'main'; tone(700, .05, .03); bark('select'); renderCmd(); return; }
   const b = inb(tx, ty) && bAt[idx(tx, ty)];
   // on touch screens (no right button) a tap with the Rigger selected gives the order instead
   if (touch && sel === w && (!b || !b.done || needsRepair(b))) { smart(tx, ty); return; }

@@ -19,7 +19,7 @@ from piper import PiperVoice, SynthesisConfig
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'voices'
-SPEAKERS = {'OPTIMA': 'optima', 'SABLE': 'sable', 'Wren': 'wren', 'Foreman': 'foreman'}
+SPEAKERS = {'OPTIMA': 'optima', 'SABLE': 'sable', 'Wren': 'wren', 'Foreman': 'foreman', 'Rigger': 'rigger'}
 
 
 def key(who, text):
@@ -44,7 +44,7 @@ def collect():
         lines[key(m.group(1), re.sub(r"\\(.)", r"\1", m.group(2)))] = (m.group(1), re.sub(r"\\(.)", r"\1", m.group(2)))
     game = (ROOT / 'game.html').read_text(encoding='utf-8')
     for s in js_strings(game):
-        m = re.match(r'(OPTIMA|SABLE|Wren|Foreman): (.+)', s)
+        m = re.match(r'(OPTIMA|SABLE|Wren|Foreman|Rigger): (.+)', s)
         if m:
             who = SPEAKERS[m.group(1)]
             lines[key(who, m.group(2))] = (who, m.group(2))
@@ -124,6 +124,8 @@ CHAR = {
     'sable': dict(pitch=.72, length=.95, fx=lambda x: room(biquad(np.tanh(2.2 * ring(x, 55, .55)) * .6, 'lp', 2600), .3)),
     'foreman': dict(pitch=.86, length=.82, fx=lambda x: crush(biquad(biquad(np.tanh(1.8 * ring(x, 95, .9)), 'hp', 300), 'lp', 3200), 6)),
     'wren': dict(pitch=.97, length=.92, fx=lambda x: radio(x)),
+    # the Rigger: a small robot, high and quick, with a chirpy buzz and a cheap speaker
+    'rigger': dict(pitch=1.38, length=.85, fx=lambda x: room(crush(biquad(np.tanh(1.6 * ring(x, 140, .45)), 'hp', 380), 7), .12)),
 }
 
 

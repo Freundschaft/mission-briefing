@@ -2,7 +2,7 @@
    A line's file is named after a hash of speaker and text, so a line without a file stays silent
    (for example after its text was edited and the voices were not made again yet). */
 const VOICE = (() => {
-  let have = null, cur = null, queue = [];
+  let have = null, cur = null, queue = [], barkA = null;
   fetch('voices/index.json').then(r => r.ok ? r.json() : []).then(a => { have = new Set(a); }).catch(() => { have = new Set(); });
   // FNV-1a over UTF-16 code units, the same as tools/voices.py
   function key(who, text) {
@@ -42,6 +42,16 @@ const VOICE = (() => {
       if (!has(who, text) || queue.length >= 2) return false;
       queue.push([who, text, onStart]); pump(); return true;
     },
-    stop() { queue = []; if (cur) { const a = cur; cur = null; a.pause(); a.__end(); } }
+    // the Rigger's short answers: one at a time, a new one cuts off the last, and the radio is not held up
+    bark(who, text, onStart) {
+      if (!has(who, text)) return false;
+      if (barkA) barkA.pause();
+      const a = new Audio('voices/' + key(who, text) + '.mp3'); barkA = a; a.volume = .85;
+      a.addEventListener('loadedmetadata', () => { if (onStart) onStart(a.duration || 1); }, {once: true});
+      a.addEventListener('ended', () => { if (barkA === a) barkA = null; }, {once: true});
+      a.play().catch(() => {});
+      return true;
+    },
+    stop() { queue = []; if (barkA) { barkA.pause(); barkA = null; } if (cur) { const a = cur; cur = null; a.pause(); a.__end(); } }
   };
 })();
