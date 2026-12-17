@@ -395,6 +395,9 @@ $('snd').addEventListener('click', () => {
   $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
   $('snd').setAttribute('aria-pressed', soundOn);
   if (soundOn) MUSIC.start(ac, 'game'); else { MUSIC.stop(); VOICE.stop(); }
+  // a radio line shown in the last few seconds while sound was still off (like the Foreman's welcome) is spoken now
+  if (soundOn && unheard && performance.now() - unheard.at < 30000) { const u = unheard; VOICE.say(u.id, u.text, d => { radio = {who: u.id, t: (d || 3) + .4}; }); }
+  unheard = null;
   try { sessionStorage.setItem('snd', soundOn ? '1' : '0'); } catch (e) {}
 });
 // sound was on in the briefing: switch it on again at the first click or key press here (browsers need one)
@@ -409,14 +412,17 @@ try {
 } catch (e) {}
 
 /* ---------- messages ---------- */
-let optimaTalk = 0, rigTalk = 0, porStatic = .4, radio = null;
+let optimaTalk = 0, rigTalk = 0, porStatic = .4, radio = null, unheard = null;
 function msg(t, cls) {
   const who = /^(OPTIMA|SABLE|Wren|Foreman): (.*)$/.exec(t);
   if (who) {
     const id = who[1].toLowerCase();
     cls = {optima: 'ai', sable: 'sb', wren: 'wr', foreman: 'm'}[id];
     // spoken when sound is on: the speaker's portrait stays up for as long as they talk
-    if (!(soundOn && VOICE.say(id, who[2], d => { radio = {who: id, t: (d || 3) + .4}; }))) radio = {who: id, t: Math.min(5, 1.5 + t.length / 30)};
+    if (!(soundOn && VOICE.say(id, who[2], d => { radio = {who: id, t: (d || 3) + .4}; }))) {
+      radio = {who: id, t: Math.min(5, 1.5 + t.length / 30)};
+      if (!soundOn) unheard = {id, text: who[2], at: performance.now()};
+    }
   }
   const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls;
   const log = $('log'); log.appendChild(p);
