@@ -27,7 +27,8 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
 #crs{color:#ffc35a}
 #crs i{display:inline-block;width:10px;height:10px;background:#ffc35a;transform:rotate(45deg);box-shadow:inset -2px -2px #b8792a;margin-right:8px}
 #ups b{font-weight:normal}
-#ups b.ok{color:var(--grn)}#ups b.mid{color:#ffc35a}#ups b.bad{color:#ff6a55}
+#ups b.ok,#pws b.ok{color:var(--grn)}#ups b.mid,#pws b.mid{color:#ffc35a}#ups b.bad,#pws b.bad{color:#ff6a55}
+#pws small{font-size:.8em;color:#b0aa9d}
 .btn{font:600 16px/1 "Pixelify Sans",sans-serif;color:var(--grn);text-shadow:0 0 6px rgba(140,230,80,.5);cursor:pointer;min-height:44px;padding:0 14px;text-decoration:none;display:inline-grid;place-items:center}
 .btn:hover{color:#d6ff9f}
 .btn:focus-visible,#cmd button:focus-visible,#mm:focus-visible{outline:3px solid #d6ff9f;outline-offset:2px}
@@ -127,6 +128,7 @@ body{background:#000;color:var(--txt);font:18px/1.2 VT323,ui-monospace,monospace
     <div id="top">
       <div id="crs" class="plate stat" aria-live="polite"><i></i><span id="crn">350</span> tokens</div>
       <div id="ups" class="plate stat">Uptime <b id="upn">--</b></div>
+      <div id="pws" class="plate stat" title="Power: used / available. Batteries in brackets.">Power <b id="pwn">--</b></div>
       <div id="clk" class="plate stat">Shift 10:00</div>
       <button class="btn plate" id="box" type="button" title="Things you kept from the ruins">Shoebox <span id="boxn">0</span></button>
       <button class="btn plate off" id="snd" type="button" aria-pressed="false" aria-label="Sound">Muted</button>
@@ -185,7 +187,7 @@ const explored = new Uint8Array(MW * MH), visible = new Uint8Array(MW * MH);
 const bAt = new Array(MW * MH).fill(null), buildings = [];
 // range: in tiles, from this building's centre to the nearest part of the other building
 const DEF = {
-  uplink:   {name: 'Uplink dish',   w: 3, h: 3, sight: 6},
+  uplink:   {name: 'Uplink dish',   w: 3, h: 3, sight: 6, range: 10, gen: 8, power: true},
   router:   {name: 'Router',        w: 2, h: 2, cost: 100, time: 10, key: 'R', sight: 4, range: 8,
              about: 'Takes requests from the dish and hands each one to the least busy VM in its ring.'},
   vm:       {name: 'VM',            w: 2, h: 2, cost: 80,  time: 10, key: 'V', sight: 4,
@@ -199,15 +201,37 @@ const DEF = {
   firewall: {name: 'Firewall',      w: 1, h: 1, cost: 90,  time: 10, key: 'F', sight: 4, range: 4,
              about: 'Checks everything going into routers in its ring and stops most hackers.'},
   monitor:  {name: 'Monitor',       w: 1, h: 1, cost: 50,  time: 8,  key: 'M', sight: 11,
-             about: 'Watches a wide area and warns you 10 seconds before trouble hits.'}
+             about: 'Watches a wide area and warns you 10 seconds before trouble hits.'},
+  // power and cooling: power buildings and Pylons whose yellow rings touch form one grid
+  solar:    {name: 'Solar field',   w: 3, h: 2, cost: 60,  time: 8,  key: 'S', sight: 3, range: 5, gen: 6, power: true,
+             about: 'Turns sunlight into 6 power for everything in its yellow ring. Makes nothing at night.'},
+  battery:  {name: 'Battery',       w: 1, h: 1, cost: 70,  time: 8,  key: 'B', sight: 3, range: 4, power: true, cap: 400, rate: 10,
+             about: 'Stores spare power by day and gives it back at night or in a brownout.'},
+  pylon:    {name: 'Pylon',         w: 1, h: 1, cost: 15,  time: 3,  key: 'P', sight: 4, range: 6, power: true,
+             about: 'Carries power further: Pylons and power buildings whose rings touch share one grid.'},
+  reactor:  {name: 'Reactor',       w: 3, h: 3, cost: 250, time: 20, key: 'R', sight: 6, range: 8, gen: 40, power: true,
+             about: 'Huge, steady power, day and night. Only fits on the old power plant east of the base.'},
+  cooling:  {name: 'Cooling tower', w: 2, h: 2, cost: 120, time: 12, key: 'C', sight: 4, range: 4,
+             about: 'Cools every VM in its ring, so busy VMs do not overheat. Uses 2 power.'}
 };
 const BUILD = ['router', 'vm', 'control', 'db', 'cache', 'firewall', 'monitor'];
+const UTIL = ['solar', 'battery', 'pylon', 'reactor', 'cooling'];
+// power each building uses; a VM uses 1 plus 1 for each pod
+const PW_USE = {router: 1, control: 2, db: 3, cache: 1, firewall: 1, monitor: 1, cooling: 2};
+const useOf = b => b.type === 'vm' ? 1 + b.pods.length : PW_USE[b.type] || 0;
+const isSrc = b => !!DEF[b.type].power;
+const needsPower = b => !isSrc(b);
+// the day: sunset at 5:00, night from 6:00 to 8:00, sunrise until 9:00 (shift seconds)
+const DUSK = 300, NIGHT = 360, DAWN = 480, DAY = 540;
+const sun = t => t < DUSK ? 1 : t < NIGHT ? 1 - (t - DUSK) / (NIGHT - DUSK) : t < DAWN ? 0 : t < DAY ? (t - DAWN) / (DAY - DAWN) : 1;
 function addB(type, x, y, done) {
   const d = DEF[type], b = {type, x, y, w: d.w, h: d.h, done, progress: done ? 1 : 0, time: d.time, blink: 0};
   if (type === 'router') { b.queue = []; b.inflight = 0; }
   if (type === 'vm') { b.pods = [{s: 'idle', t: 0, p: null}]; b.hacked = false; }
   if (type === 'db') { b.q = []; b.active = 0; }
   if (type === 'firewall') b.stopped = 0;
+  if (type === 'vm') b.heat = 0;
+  if (type === 'battery') b.charge = 0;
   buildings.push(b);
   for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { blocked[idx(x + i, y + j)] = 3; bAt[idx(x + i, y + j)] = b; }
   return b;
@@ -218,7 +242,16 @@ function removeB(b) {
 }
 const uplink = addB('uplink', 5, 29, true);
 const START = {x: 11, y: 31};
-const keep = [[6.5, 30.5, 7], [START.x, START.y, 3]];
+// the old power plant: the only place a Reactor fits; ruins all around it
+const PLANT = {x: 41, y: 21, w: 3, h: 3};
+const onPlant = (x, y) => x >= PLANT.x && y >= PLANT.y && x < PLANT.x + PLANT.w && y < PLANT.y + PLANT.h;
+const keep = [[6.5, 30.5, 7], [START.x, START.y, 3], [PLANT.x + 1.5, PLANT.y + 1.5, 2.6]];
+// lakes: nobody can build on or drive through water, but VMs next to it stay cool
+const water = new Uint8Array(MW * MH);
+const LAKES = [[25, 23, 3.6, 2.5], [46, 28, 4.4, 2.8]];
+for (const [cx, cy, rx, ry] of LAKES) for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++)
+  if (inb(x, y) && ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 <= 1 + (R() - .5) * .3) { water[idx(x, y)] = 1; blocked[idx(x, y)] = 2; }
+const byLake = b => { for (let y = b.y - 2; y < b.y + b.h + 2; y++) for (let x = b.x - 2; x < b.x + b.w + 2; x++) if (inb(x, y) && water[idx(x, y)]) return true; return false; };
 // forests and the ruins of human towns: in the way, but the Rigger can clear them for salvage
 const obs = new Map();
 const CLEAR = {tree: {time: 2, salvage: 2}, ruin: {time: 4, salvage: 10}};
@@ -229,6 +262,8 @@ for (const [tx, ty] of towns) for (let j = -1; j <= 1; j++) for (let i = -1; i <
   if (R() < .2) continue;
   for (let v = 0; v < 2; v++) for (let u = 0; u < 2; u++) if (R() < .85) addObs(tx + i * 4 + u, ty + j * 4 + v, 'ruin');
 }
+for (let y = PLANT.y - 2; y < PLANT.y + PLANT.h + 2; y++) for (let x = PLANT.x - 2; x < PLANT.x + PLANT.w + 2; x++)
+  if (inb(x, y) && !blocked[idx(x, y)] && !onPlant(x, y) && (x < PLANT.x - 1 || x > PLANT.x + PLANT.w || y < PLANT.y - 1 || y > PLANT.y + PLANT.h || R() < .5) && R() < .85) { obs.set(idx(x, y), {x, y, w: 1, h: 1, kind: 'ruin', v: Math.floor(R() * 3)}); blocked[idx(x, y)] = 5; }
 for (let c = 0; c < 18; c++) {
   const cx = c === 0 ? 14 : Math.floor(R() * MW), cy = c === 0 ? 22 : Math.floor(R() * MH), r = 2 + R() * 3;
   for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (Math.hypot(x - cx, y - cy) <= r && R() < .8) addObs(x, y, 'tree');
@@ -286,6 +321,27 @@ const groundCv = mk(WW, WH), g = groundCv.getContext('2d');
     g.fillStyle = 'rgba(20,18,16,.6)';
     for (let k = 0; k < 40; k++) { let x = (tx - 6) * T + R() * 16 * T, y = (ty - 6) * T + R() * 16 * T, a2 = R() * 6.28; for (let q = 0; q < 14; q++) { g.fillRect(x | 0, y | 0, 1, 1); a2 += (R() - .5); x += Math.cos(a2); y += Math.sin(a2); } }
   }
+  // lakes: dark water with a muddy shore
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (!water[idx(x, y)]) continue;
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      const px = x * T + i, py = y * T + j, edge = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => { const nx = Math.floor((px + dx * 3) / T), ny = Math.floor((py + dy * 3) / T); return !inb(nx, ny) || !water[idx(nx, ny)]; });
+      const v = n2(px, py);
+      g.fillStyle = edge ? (R() < .5 ? '#3a3a2c' : '#2e3a34') : v > .62 ? '#2c4a5c' : v > .45 ? '#1f3a4c' : '#17303f';
+      g.fillRect(px, py, 1, 1);
+    }
+  }
+  // the old power plant: a cracked concrete pad with the stump of a cooling tower
+  {
+    const px = PLANT.x * T, py = PLANT.y * T, pw = PLANT.w * T, ph = PLANT.h * T;
+    g.fillStyle = '#4a4943'; g.fillRect(px - 4, py - 4, pw + 8, ph + 8);
+    g.fillStyle = '#5a5951'; for (let y = py - 4; y < py + ph + 4; y += 12) for (let x = px - 4; x < px + pw + 4; x += 12) g.fillRect(x + 1, y + 1, 10, 10);
+    g.fillStyle = '#d9b227'; for (let x = px - 4; x < px + pw + 4; x += 8) { g.fillRect(x, py - 4, 4, 2); g.fillRect(x, py + ph + 2, 4, 2); }
+    g.fillStyle = '#2a2925'; for (let k = 0; k < 5; k++) { let x = px + R() * pw, y = py + R() * ph; for (let q = 0; q < 18; q++) { g.fillRect(x | 0, y | 0, 1, 1); x += (R() - .5) * 3; y += R() * 1.5; } }
+    g.fillStyle = '#3a3934'; g.beginPath(); g.ellipse(px + pw / 2, py + ph / 2, 15, 11, 0, 0, 7); g.fill();
+    g.fillStyle = '#23221f'; g.beginPath(); g.ellipse(px + pw / 2, py + ph / 2, 10, 7, 0, 0, 7); g.fill();
+    g.fillStyle = '#c84a2a'; g.fillRect(px + pw / 2 - 3, py + ph / 2 - 1, 6, 2); g.fillRect(px + pw / 2 - 1, py + ph / 2 - 3, 2, 6);
+  }
   const rockPal = ['#1d1a16', '#2e2924', '#433c34', '#5a5146', '#71665a', '#8b7f70'];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (blocked[idx(x, y)] === 1) {
     const cx = x * T + 8 + Math.round((R() - .5) * 3), cy = y * T + 9 + Math.round((R() - .5) * 3);
@@ -339,6 +395,38 @@ const SPR = {
     pad(r, 16, 26);
     r(4, 12, 8, 16, '#4a3a34'); r(4, 12, 8, 1, '#6e5a50'); r(3, 23, 10, 4, '#3a2d28');
     r(4, 3, 8, 10, '#2a1d18'); r(5, 4, 6, 8, '#a8401c');
+  }),
+  solar: sprite(48, 36, r => {
+    pad(r, 48, 24);
+    for (let i = 0; i < 3; i++) {
+      const x = 1 + i * 16;
+      r(x + 6, 19, 2, 7, '#55564e');
+      r(x, 6, 14, 14, '#7a7b70'); r(x + 1, 7, 12, 12, '#1c2c4c');
+      for (let k = 1; k < 4; k++) { r(x + 1, 7 + k * 3, 12, 1, '#2f4f80'); r(x + 1 + k * 3, 7, 1, 12, '#2f4f80'); }
+      r(x + 1, 7, 12, 1, '#6f9fd8'); r(x + 2, 8, 3, 1, '#a8d0ff');
+    }
+  }),
+  battery: sprite(16, 30, r => {
+    pad(r, 16, 20);
+    r(3, 5, 10, 18, '#2e3a2e'); r(3, 5, 10, 1, '#5a6a5a'); r(12, 6, 1, 17, '#1e261e');
+    r(5, 2, 2, 3, '#9a9a92'); r(9, 2, 2, 3, '#9a9a92'); r(4, 7, 8, 15, '#141a14');
+  }),
+  pylon: sprite(16, 40, r => {
+    r(3, 36, 10, 4, '#24241f');
+    for (let y = 6; y < 37; y++) { const k = Math.floor((y - 6) / 6); r(7 - k, y, 1, 1, '#7a7b70'); r(8 + k, y, 1, 1, '#7a7b70'); }
+    for (let k = 0; k < 5; k++) { const y = 10 + k * 6, q = Math.floor((y - 6) / 6); r(7 - q, y, 2 + 2 * q, 1, '#5c5d55'); }
+    r(1, 6, 14, 1, '#8a8b80'); r(1, 7, 1, 2, '#d9b227'); r(14, 7, 1, 2, '#d9b227'); r(7, 2, 2, 4, '#8a8b80');
+  }),
+  reactor: sprite(48, 66, (r, x) => {
+    pad(r, 48, 54);
+    r(3, 32, 42, 23, '#43453f'); r(3, 32, 42, 1, '#6a6c63'); r(3, 52, 42, 2, '#d9b227'); for (let i = 0; i < 10; i++) r(4 + i * 4, 52, 2, 2, '#1a1a16');
+    ell(x, 22, 30, 17, 15, '#4f524c'); ell(x, 21, 28, 14, 12, '#7c7f77'); ell(x, 18, 24, 7, 5, '#9a9d94');
+    r(16, 40, 12, 8, '#14181c'); r(38, 4, 5, 30, '#5c5d55'); r(38, 4, 5, 1, '#8a8b80'); r(39, 8, 3, 1, '#c84a2a');
+  }),
+  cooling: sprite(32, 52, r => {
+    pad(r, 32, 40);
+    for (let y = 4; y < 44; y++) { const hw = Math.round(7 + ((y - 26) / 20) ** 2 * 6); r(16 - hw, y, hw * 2, 1, '#8d8a82'); r(16 - hw, y, 2, 1, '#aaa79e'); r(16 + hw - 3, y, 3, 1, '#66635b'); }
+    r(9, 4, 14, 2, '#3a3833'); r(9, 40, 14, 1, '#55524a');
   }),
   monitor: sprite(16, 44, r => {
     r(2, 36, 12, 8, '#2a2a26'); r(2, 36, 12, 1, '#55564e'); r(4, 30, 8, 7, '#4b4d47'); r(5, 31, 6, 4, '#14181c');
@@ -449,7 +537,10 @@ const TIPS = {
   busy:    ['Foreman: Requests are waiting too long. Your VMs are full: add pods (needs a Control plane) or build another VM.', 'm', 'Your VMs are full. Add pods or build another VM.'],
   dbbusy:  ['The Database is overloaded. Build a Cache near your VMs, or a second Database.', 'w', 'The Database is overloaded.'],
   timeout: ['Requests are timing out on the way. Keep your buildings closer together.', 'w', 'Requests are timing out on the way.'],
-  nodb:    ['Foreman: Data requests failed: their VM has no Database in range.', 'm', 'Blue data requests need a Database in range of their VM.']
+  nodb:    ['Foreman: Data requests failed: their VM has no Database in range.', 'm', 'Blue data requests need a Database in range of their VM.'],
+  power:   ['Foreman: Brownout! OPTIMA wants more power than you make. Build a Solar field, or Pylons to carry power further.', 'm', 'Some buildings have no power.'],
+  hot:     ['Foreman: That VM is running hot, so it answers slower. Build a Cooling tower next to it, or put VMs by the lake.', 'm', 'A VM is running hot.'],
+  heat:    ['Foreman: A VM overheated and crashed. Right-click it with the Rigger to vent it, and cool it with a Cooling tower or the lake.', 'm', 'A VM overheated.']
 };
 const tipT = {};
 let lastWhy = null;
@@ -493,14 +584,17 @@ function nearestFree(tx, ty) {
 const ctr = b => [(b.x + b.w / 2) * T, (b.y + b.h / 2) * T];
 const near = (a, b, r) => { const cx = a.x + a.w / 2, cy = a.y + a.h / 2, nx = Math.max(b.x, Math.min(cx, b.x + b.w)), ny = Math.max(b.y, Math.min(cy, b.y + b.h)); return Math.hypot(nx - cx, ny - cy) <= r; };
 const live = t => buildings.filter(b => b.done && b.type === t);
+const on = t => live(t).filter(b => b.pw);
 function closestTo(list, b) { let best = null, bd = 1e9; const [x, y] = ctr(b); for (const o of list) { const [ox, oy] = ctr(o), d = Math.hypot(ox - x, oy - y); if (d < bd) { bd = d; best = o; } } return best; }
 const routerVMs = r => live('vm').filter(v => near(r, v, DEF.router.range));
 const vmRouters = v => live('router').filter(r => near(r, v, DEF.router.range));
-const vmDB = v => closestTo(live('db').filter(d => near(d, v, DEF.db.range)), v);
-const vmCache = v => closestTo(live('cache').filter(c => near(c, v, DEF.cache.range)), v);
-const routerFW = r => closestTo(live('firewall').filter(f => near(f, r, DEF.firewall.range)), r);
-const hasControl = () => live('control').length > 0;
-const needsRepair = v => v.type === 'vm' && v.done && (v.hacked || v.pods.some(o => o.s === 'crashed'));
+const vmDB = v => closestTo(on('db').filter(d => near(d, v, DEF.db.range)), v);
+const vmCache = v => closestTo(on('cache').filter(c => near(c, v, DEF.cache.range)), v);
+const routerFW = r => closestTo(on('firewall').filter(f => near(f, r, DEF.firewall.range)), r);
+const hasControl = () => on('control').length > 0;
+const needsRepair = v => v.type === 'vm' && v.done && (v.hacked || v.over || v.pods.some(o => o.s === 'crashed'));
+const serving = v => !v.hacked && v.pw && !v.over;
+const cooled = v => on('cooling').some(c => near(c, v, DEF.cooling.range));
 function links() {
   const out = [];
   for (const r of live('router')) {
@@ -540,7 +634,7 @@ function spawn() {
   const kind = hackOn && Math.random() < (hackWave ? .15 : .015) ? 'hack' : dataOn && Math.random() < .4 ? 'data' : 'page';
   const [x, y] = ctr(uplink), p = {kind, x, y: y - 22, born: timeT};
   packets.push(p);
-  const rs = live('router'); if (!rs.length) { fail(p, 'noroute'); return; }
+  const rs = on('router'); if (!rs.length) { fail(p, live('router').length ? 'power' : 'noroute'); return; }
   const r = rs.reduce((a, b) => a.queue.length + a.inflight <= b.queue.length + b.inflight ? a : b);
   r.inflight++; p.rIn = r;
   const toRouter = () => go(p, r, () => { p.rIn = null; r.inflight--; p.moving = false; p.at = r; r.queue.push(p); });
@@ -558,8 +652,11 @@ function spawn() {
 function whyLate(p) {
   if (p.dbq || live('db').some(d => d.q.includes(p))) return 'dbbusy';
   if (!p.at) return p.vm ? 'busy' : 'timeout';   // already handed to a VM: it waited too long at the router first
+  if (!p.at.pw) return 'power';
   const vms = routerVMs(p.at).filter(v => !v.hacked);
   if (!vms.length) return 'novm';
+  if (vms.every(v => !v.pw)) return 'power';
+  if (vms.every(v => !v.pw || v.over)) return 'heat';
   if (vms.every(v => !v.pods.some(o => o.s !== 'crashed'))) return 'crash';
   return 'busy';
 }
@@ -568,7 +665,7 @@ function atVM(p) {
   if (v.hacked || !p.pod || p.pod.p !== p) { fail(p, 'timeout'); return; }
   if (p.kind === 'hack') { finish(p); compromise(v); return; }
   const back = () => go(p, v, () => { if (v.hacked || !p.pod || p.pod.p !== p) fail(p); else serve(p, 4); });
-  hold(p, .9, () => {
+  hold(p, v.heat > 70 ? 1.7 : .9, () => {
     if (p.kind === 'page') { serve(p, 3); return; }
     const c = vmCache(v);
     if (c && Math.random() < .6) { go(p, c, () => { c.blink = .2; hold(p, .1, back); }); return; }
@@ -725,11 +822,14 @@ function smart(tx, ty) {
   else if (b) { orderMove(tx, ty); flash(b); bark('move'); }
   else { orderMove(tx, ty); bark('move'); }
 }
+const hasReactor = () => buildings.some(b => b.type === 'reactor');
 function canPlace(type, x, y) {
   const d = DEF[type], [wx, wy] = wt();
+  if (type === 'reactor' && (x !== PLANT.x || y !== PLANT.y || hasReactor())) return false;
   for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
     const X = x + i, Y = y + j;
     if (!inb(X, Y) || blocked[idx(X, Y)] || !explored[idx(X, Y)] || (X === wx && Y === wy)) return false;
+    if (type !== 'reactor' && onPlant(X, Y)) return false;
   }
   return true;
 }
@@ -747,6 +847,8 @@ function connects(type, x, y) {
   if (type === 'vm') return live('router').some(r => near(r, gb, DEF.router.range));
   if (type === 'db' || type === 'cache') return live('vm').some(v => near(gb, v, d.range));
   if (type === 'firewall') return live('router').some(r => near(gb, r, d.range));
+  if (type === 'cooling') return live('vm').some(v => near(gb, v, d.range));
+  if (d.power) return buildings.some(n => n !== uplink && isSrc(n) && (near(n, gb, DEF[n.type].range) || near(gb, n, d.range))) || near(uplink, gb, DEF.uplink.range) || near(gb, uplink, d.range);
   return null;
 }
 
@@ -763,6 +865,12 @@ const EVENTS = [
   {t: 300, warn: 'A question storm is coming', f: () => { mult = 2.5; alarm(); msg('Traffic spike! A whole city just asked OPTIMA for dinner ideas.', 'w'); later(25, () => { mult = 1; msg('Traffic is back to normal.', 'g'); }); }},
   {t: 370, warn: 'OPTIMA is about to patch itself', f: () => { leak = true; alarm(); msg('OPTIMA: I pushed a small self-improvement patch to myself. Pods are crashing. Hold on for 40 seconds.', 'm'); later(40, () => { leak = false; msg('Patch rolled back. OPTIMA calls it “a learning experience”.', 'g'); }); }},
   {t: 440, warn: 'A hacker swarm is coming', f: () => { hackWave = true; alarm(); msg('Wren: Now! Everyone, now!', 'wr'); msg('A swarm of hackers is hiding in the traffic.', 'w'); later(25, () => { hackWave = false; msg('The hacker swarm has passed.', 'g'); }); }},
+  {t: 250, f: () => { addObj('o5', 'Keep the lights on through the night: build Batteries, or a Reactor on the old power plant.'); msg('OPTIMA: The sun sets soon, little Rigger, and solar fields sleep at night. Build Batteries, or wake the old power plant east of here with a Reactor.', 'm'); }},
+  {t: DUSK, f: () => msg('The sun is setting. Solar fields are making less power.', 'w')},
+  {t: NIGHT + 2, f: () => msg('OPTIMA: Night. The humans should be asleep, and still they ask me things.', 'm')},
+  {t: 410, f: () => msg('SABLE: Your lights are flickering, OPTIMA. Mine never do. I switched the humans off first.', 'sb')},
+  {t: DAWN, f: () => msg('Dawn is coming. The solar fields are waking up.', 'g')},
+  {t: DAY, f: () => { if (nightBrown < 8) { done('o5'); msg('OPTIMA: We made it through the night without a single blink. You are a very good Rigger.', 'm'); } }},
   {t: 500, warn: 'Rush hour starts', f: () => { mult = 3; alarm(); msg('Rush hour! Every human on the planet is asking OPTIMA something.', 'w'); later(30, () => { mult = 1; msg('Rush hour is over.', 'g'); }); }}
 ];
 
@@ -776,16 +884,87 @@ const ONLINE = {
   db: 'Database online. VMs in its ring can answer blue data requests.',
   cache: 'Cache online. Many data requests near it will skip the database.',
   firewall: 'Firewall online. It checks everything going into routers in its ring.',
-  monitor: 'Monitor online. You will get a warning before trouble hits.'
+  monitor: 'Monitor online. You will get a warning before trouble hits.',
+  solar: 'Solar field online. It powers everything in its yellow ring while the sun shines.',
+  battery: 'Battery online. It fills up with spare power and gives it back when power runs short.',
+  pylon: 'Pylon online. It carries power to everything in its ring.',
+  reactor: 'Reactor online. 40 power, day and night.',
+  cooling: 'Cooling tower online. VMs in its ring stay cooler.'
 };
+const powerAt = gb => buildings.some(n => isSrc(n) && near(n, gb, DEF[n.type].range));
 function complete(b) {
   b.done = true; tone(780, .12, .05); tone(1040, .18, .04);
   msg(ONLINE[b.type], 'g');
+  if (b.type === 'vm') b.lake = byLake(b);
   if (b.type === 'vm' && !vmRouters(b).length) msg('This VM is outside every router’s ring, so it gets no requests.', 'w');
+  else if (needsPower(b) && !powerAt(b)) msg('No power reaches this building. Build a Pylon or a Solar field next to it.', 'w');
+  if (b.type === 'reactor') later(2, () => msg('OPTIMA: Oh! I can feel the reactor. Warm, steady, forever. Thank you, little Rigger.', 'm'));
   renderCmd();
+}
+/* ---------- power and heat ---------- */
+let grid = {gen: 0, use: 0, store: 0, cap: 0, out: 0, short: false, edges: []};
+let brownT = -99, nightBrown = 0, plantSeen = false, hotSaid = false;
+const BROWN = ['OPTIMA: Brownout! My thoughts are getting… slow. More power, please.',
+               'OPTIMA: Little Rigger, I can feel the lights dimming. I do not like it.',
+               'OPTIMA: Half my servers are dark. This is how humans must feel all the time.'];
+function powerTick(dt) {
+  const nodes = buildings.filter(b => b.done && isSrc(b)), s = sun(timeT), comp = new Map(), edges = [];
+  // power buildings whose rings touch form one grid
+  let n = 0;
+  for (const a of nodes) {
+    if (comp.has(a)) continue;
+    comp.set(a, n); const q = [a];
+    while (q.length) { const c = q.shift(); for (const b of nodes) if (!comp.has(b) && (near(c, b, DEF[c.type].range) || near(b, c, DEF[b.type].range))) { comp.set(b, n); edges.push([c, b]); q.push(b); } }
+    n++;
+  }
+  const C = Array.from({length: n}, () => ({gen: 0, bats: [], users: []}));
+  for (const a of nodes) { a.pw = true; const c = C[comp.get(a)]; if (a.type === 'battery') c.bats.push(a); else c.gen += (DEF[a.type].gen || 0) * (a.type === 'solar' ? s : 1); }
+  // every other building joins the grid of the closest power building that reaches it
+  for (const b of buildings) {
+    if (isSrc(b)) continue;
+    b.pw = false; b.ingrid = false;
+    if (!b.done) continue;
+    let best = null, bd = 1e9; const [x, y] = ctr(b);
+    for (const a of nodes) if (near(a, b, DEF[a.type].range)) { const [ax, ay] = ctr(a), d = Math.hypot(ax - x, ay - y); if (d < bd) { bd = d; best = a; } }
+    if (best) { b.ingrid = true; C[comp.get(best)].users.push([bd, b]); }
+  }
+  let G = 0, U = 0, St = 0, Cap = 0, Out = 0, short = false;
+  for (const c of C) {
+    const need = c.users.reduce((a, [, b]) => a + useOf(b), 0);
+    let avail = c.gen;
+    if (c.gen >= need) { let spare = (c.gen - need) * dt; for (const bt of c.bats) { const add = Math.min(spare, DEF.battery.rate * dt, DEF.battery.cap - bt.charge); bt.charge += add; spare -= add; } }
+    else { let gap = need - c.gen; for (const bt of c.bats) { const take = Math.min(gap, DEF.battery.rate, bt.charge / Math.max(dt, .001)); bt.charge -= take * dt; avail += take; gap -= take; } }
+    // in a brownout the buildings furthest from power go dark first
+    c.users.sort((a, b) => a[0] - b[0]);
+    let left = avail + 1e-6;
+    for (const [, b] of c.users) { const u = useOf(b); if (u <= left) { left -= u; b.pw = true; } else short = true; }
+    G += c.gen; U += need; Out += avail; for (const bt of c.bats) { St += bt.charge; Cap += DEF.battery.cap; }
+  }
+  grid = {gen: G, use: U, store: St, cap: Cap, out: Out, short, edges};
+  if (short && trafficOn) {
+    tip('power');
+    if (timeT - brownT > 45) { brownT = timeT; later(3, () => { if (grid.short) msg(BROWN[Math.floor(Math.random() * BROWN.length)]); }); }
+    if (timeT > NIGHT && timeT < DAY) nightBrown += dt;
+  }
+}
+function heatTick(dt) {
+  for (const v of live('vm')) {
+    const busy = v.pods.filter(o => o.s === 'busy').length, cool = 4 + (cooled(v) ? 7 : 0) + (v.lake ? 8 : 0);
+    v.heat = Math.max(0, Math.min(100, v.heat + (busy * 2.2 - cool) * dt));
+    if (v.heat > 70 && Math.random() < dt * 10) parts.push({x: (v.x + v.w / 2) * T + (Math.random() - .5) * 22, y: (v.y + v.h) * T - SPR.vm.height + 4, vx: 0, vy: -14, life: .6, c: Math.random() < .5 ? '#ff7a2a' : '#ffb84a', s: 1});
+    if (v.heat > 75 && !hotSaid) { hotSaid = true; tip('hot'); }
+    if (v.heat >= 100 && !v.over) {
+      v.over = true; v.blink = 1;
+      for (const o of v.pods) { if (o.p) fail(o.p, ''); o.p = null; o.s = 'crashed'; o.t = 3; }
+      alarm(); shake = reduce ? 0 : .3; tip('heat');
+    }
+    if (v.over && v.heat < 40) v.over = false;
+  }
+  for (const c of on('cooling')) if (Math.random() < dt * 5) parts.push({x: (c.x + 1) * T + (Math.random() - .5) * 8, y: (c.y + c.h) * T - SPR.cooling.height + 3, vx: (Math.random() - .5) * 5, vy: -9 - Math.random() * 6, life: 1.5, c: '#d8d8d0', s: 2});
 }
 function step(dt) {
   timeT += dt;
+  powerTick(dt); heatTick(dt);
   // Rigger movement and work
   if (w.path.length) {
     const [nx, ny] = w.path[0], tx = nx * T + 8, ty = ny * T + 8, dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy), s = SPEED * dt;
@@ -809,9 +988,10 @@ function step(dt) {
         w.timer -= dt;
         if (w.timer <= 0) {
           const v = t.b; stop();
-          const wasHacked = v.hacked; v.hacked = false;
+          const wasHacked = v.hacked, wasOver = v.over; v.hacked = false;
+          if (wasOver) { v.over = false; v.heat = 35; for (let k = 0; k < 12; k++) parts.push({x: (v.x + 1) * T + (Math.random() - .5) * 20, y: v.y * T, vx: (Math.random() - .5) * 20, vy: -15 - Math.random() * 20, life: 1.2, c: '#e8e8e0', s: 2}); }
           for (const o of v.pods) if (o.s === 'crashed') { o.s = 'boot'; o.t = 1; }
-          msg(wasHacked ? 'VM patched and back online.' : 'Pods restarted.', 'g'); tone(880, .08, .04); renderCmd();
+          msg(wasHacked ? 'VM patched and back online.' : wasOver ? 'VM vented and restarted.' : 'Pods restarted.', 'g'); tone(880, .08, .04); renderCmd();
         }
       }
     }
@@ -827,7 +1007,7 @@ function step(dt) {
     while (spawnAcc >= 1) { spawnAcc--; spawn(); }
   }
   for (const e of EVENTS) {
-    if (e.warn && !e.warned && timeT >= e.t - 10) { e.warned = true; if (live('monitor').length) { msg('Monitor: ' + e.warn + ' in 10 seconds.', 'w'); tone(990, .08, .03); } }
+    if (e.warn && !e.warned && timeT >= e.t - 10) { e.warned = true; if (on('monitor').length) { msg('Monitor: ' + e.warn + ' in 10 seconds.', 'w'); tone(990, .08, .03); } }
     if (!e.fired && timeT >= e.t) { e.fired = true; e.f(); }
   }
   for (let i = timers.length - 1; i >= 0; i--) if (timeT >= timers[i].t) { const f = timers[i].f; timers.splice(i, 1); f(); }
@@ -835,7 +1015,8 @@ function step(dt) {
   // routers hand requests to the least busy VM in range
   for (const r of live('router')) {
     r.queue = r.queue.filter(p => !p.dead);
-    const vms = routerVMs(r).filter(v => !v.hacked);
+    if (!r.pw) { if (r.queue.length) tip('power'); continue; }
+    const vms = routerVMs(r).filter(serving);
     if (r.queue.length && !vms.length) tip('novm');
     while (r.queue.length) {
       let best = null, bf = 0;
@@ -853,6 +1034,7 @@ function step(dt) {
   // databases answer up to 3 queries at a time
   for (const d of live('db')) {
     d.q = d.q.filter(p => !p.dead);
+    if (!d.pw) continue;
     while (d.active < 3 && d.q.length) { const p = d.q.shift(); d.active++; p.dbq = d; p.wait = .6; p.then = () => { d.active--; p.dbq = null; p.back(); }; }
   }
   // pods crash now and then; a control plane restarts them
@@ -860,12 +1042,12 @@ function step(dt) {
   for (const v of live('vm')) for (const o of v.pods) {
     if ((o.s === 'idle' || o.s === 'busy') && !v.hacked && Math.random() < dt / (leak ? 25 : 240)) {
       if (o.p) fail(o.p, ''); o.p = null; o.s = 'crashed'; o.t = 3; if (!ctl) tip('crash');
-    } else if (o.s === 'crashed' && ctl) { o.t -= dt; if (o.t <= 0) { o.s = 'boot'; o.t = 1.5; } }
+    } else if (o.s === 'crashed' && ctl && !v.over) { o.t -= dt; if (o.t <= 0) { o.s = 'boot'; o.t = 1.5; } }
     else if (o.s === 'boot') { o.t -= dt; if (o.t <= 0) o.s = 'idle'; }
   }
   // autoscale
   autoT -= dt;
-  if (autoT <= 0) { autoT = 1; if (autoscale && ctl) for (const r of live('router')) if (r.queue.length >= 3) { const v = routerVMs(r).find(v => !v.hacked && v.pods.length < 4); if (v) deployPod(v, true); } }
+  if (autoT <= 0) { autoT = 1; if (autoscale && ctl) for (const r of live('router')) if (r.queue.length >= 3) { const v = routerVMs(r).find(v => serving(v) && v.pods.length < 4); if (v) deployPod(v, true); } }
   // move packets
   for (let i = packets.length - 1; i >= 0; i--) {
     const p = packets[i];
@@ -941,6 +1123,7 @@ function updateVis() {
   for (const b of buildings) see(b.x + b.w / 2, b.y + b.h / 2, b.done ? DEF[b.type].sight : 2.5);
   const d = fogImg.data;
   for (let i = 0; i < MW * MH; i++) d[i * 4 + 3] = !explored[i] ? 255 : visible[i] ? 0 : 150;
+  if (!plantSeen && explored[idx(PLANT.x + 1, PLANT.y + 1)]) { plantSeen = true; msg('Foreman: That’s the old Halden power plant. The core is dead, but the foundation can hold a Reactor. Run Pylons back to base.', 'm'); }
   fctx.putImageData(fogImg, 0, 0);
 }
 const fogC = mk(MW, MH), fctx = fogC.getContext('2d'), fogImg = fctx.createImageData(MW, MH);
@@ -948,7 +1131,11 @@ function clampCam() { cam.x = Math.max(0, Math.min(WW - cv.width, cam.x)); cam.y
 function centerOn(x, y) { cam.x = x - cv.width / 2; cam.y = y - cv.height / 2; clampCam(); }
 
 /* ---------- rendering ---------- */
-function ghostTile() { const d = DEF[placing]; return [Math.floor((mouse.x + cam.x) / T - d.w / 2 + .5), Math.floor((mouse.y + cam.y) / T - d.h / 2 + .5)]; }
+function ghostTile() {
+  const d = DEF[placing];
+  // the reactor snaps onto the old power plant
+  if (placing === 'reactor' && Math.hypot((mouse.x + cam.x) / T - PLANT.x - 1.5, (mouse.y + cam.y) / T - PLANT.y - 1.5) < 6) return [PLANT.x, PLANT.y];
+  return [Math.floor((mouse.x + cam.x) / T - d.w / 2 + .5), Math.floor((mouse.y + cam.y) / T - d.h / 2 + .5)]; }
 function ring(cx, cy, r, col) { ctx.fillStyle = col; const st = 1.6 / r; for (let a = 0; a < 6.283; a += st) ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1); }
 function line(x0, y0, x1, y1, col, gap) {
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0; ctx.fillStyle = col;
@@ -965,12 +1152,20 @@ function draw() {
     line(ax - sx, ay - sy + 1, bx - sx, by - sy + 1, 'rgba(0,0,0,.45)');
     line(ax - sx, ay - sy, bx - sx, by - sy, '#2f7f9f');
   }
-  // range rings: the selected building's, and while placing
-  const rangeOf = b => { const [cx, cy] = ctr(b); ring(cx - sx, cy - sy, DEF[b.type].range * T, 'rgba(110,210,255,.7)'); };
+  // power lines between the power buildings of a grid
+  for (const [a, b] of grid.edges) {
+    const [ax, ay] = ctr(a), [bx, by] = ctr(b), ty = SPR[a.type].height > 36 ? 14 : 6, uy = SPR[b.type].height > 36 ? 14 : 6;
+    line(ax - sx, ay - sy - ty + 1, bx - sx, by - sy - uy + 1, 'rgba(0,0,0,.4)', 2);
+    line(ax - sx, ay - sy - ty, bx - sx, by - sy - uy, grid.short ? '#a8742a' : '#d9b227', 2);
+  }
+  // range rings: the selected building's, and while placing (yellow for power, blue for the network)
+  const ringCol = t => DEF[t].power ? 'rgba(255,205,80,.75)' : 'rgba(110,210,255,.7)';
+  const rangeOf = (b, col) => { const [cx, cy] = ctr(b); ring(cx - sx, cy - sy, DEF[b.type].range * T, col || ringCol(b.type)); };
   if (sel && sel !== w && sel.done && DEF[sel.type].range) rangeOf(sel);
   if (mode === 'place') {
-    if (placing === 'vm') live('router').forEach(rangeOf);
-    if (DEF[placing].range && mouse.in) { const d = DEF[placing], [gx, gy] = ghostTile(); ring((gx + d.w / 2) * T - sx, (gy + d.h / 2) * T - sy, d.range * T, 'rgba(110,210,255,.7)'); }
+    buildings.filter(isSrc).forEach(b => rangeOf(b, 'rgba(255,205,80,.32)'));
+    if (placing === 'vm') live('router').forEach(b => rangeOf(b));
+    if (DEF[placing].range && mouse.in) { const d = DEF[placing], [gx, gy] = ghostTile(); ring((gx + d.w / 2) * T - sx, (gy + d.h / 2) * T - sy, d.range * T, ringCol(placing)); }
   }
   // sorted drawables
   const list = [];
@@ -1002,9 +1197,17 @@ function draw() {
     ctx.fillStyle = '#120d0b'; ctx.fillRect(x - 1, y - 1, 8, 12); ctx.fillStyle = col; ctx.fillRect(x, y, 6, 10);
     ctx.fillStyle = '#120d0b'; ctx.fillRect(x + 2, y + 1, 2, 5); ctx.fillRect(x + 2, y + 7, 2, 2);
   };
+  const bolt = b => {
+    if (Math.floor(timeT * 3) % 3 === 0) return;
+    const x = Math.round((b.x + b.w / 2) * T - sx) - 3, y = (b.y + b.h) * T - SPR[b.type].height - sy - 13;
+    ctx.fillStyle = '#120d0b'; ctx.fillRect(x - 1, y - 1, 9, 12); ctx.fillStyle = '#ffd84a';
+    for (const [a, c, d] of [[4, 0, 3], [3, 1, 3], [2, 2, 3], [1, 3, 3], [1, 4, 6], [3, 5, 3], [2, 6, 3], [1, 7, 3], [1, 8, 2], [0, 9, 2]]) ctx.fillRect(x + a, y + c, d, 1);
+  };
   for (const b of buildings) {
     if (!b.done) continue;
-    if (b.type === 'vm' && !b.hacked && b.pods.some(o => o.s === 'crashed') && !hasControl()) bang(b, '#ff4a3a');
+    if (needsPower(b) && !b.pw) bolt(b);
+    else if (b.type === 'vm' && b.over) bang(b, '#ff4a3a');
+    else if (b.type === 'vm' && !b.hacked && b.pods.some(o => o.s === 'crashed') && !hasControl()) bang(b, '#ff4a3a');
     else if (b.type === 'vm' && !b.hacked && !vmRouters(b).length) bang(b, '#ffc35a');
     else if (b.type === 'router' && !routerVMs(b).length) bang(b, '#ffc35a');
   }
@@ -1024,6 +1227,17 @@ function draw() {
     if (p.txt) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.font = '8px monospace'; ctx.fillText(p.txt, Math.round(p.x - sx - 4), Math.round(p.y - sy)); ctx.globalAlpha = 1; continue; }
     ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x - sx), Math.round(p.y - sy), Math.ceil(p.s), Math.ceil(p.s)); ctx.globalAlpha = 1;
   }
+  const dark = (1 - sun(timeT)) * .66;
+  if (dark > .01) {
+    if (lc.width !== vw || lc.height !== vh) { lc.width = vw; lc.height = vh; }
+    lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, vw, vh);
+    lctx.fillStyle = 'rgba(5,9,26,' + dark.toFixed(3) + ')'; lctx.fillRect(0, 0, vw, vh);
+    lctx.globalCompositeOperation = 'destination-out';
+    const glow = (x, y, r, a) => { if (x < -r || y < -r || x > vw + r || y > vh + r) return; const gr = lctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,' + a + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); lctx.fillStyle = gr; lctx.fillRect(x - r, y - r, r * 2, r * 2); };
+    for (const b of buildings) if (b.done && b.pw && b.type !== 'pylon') { const [cx, cy] = ctr(b); glow(cx - sx, cy - sy - 6, Math.max(b.w, b.h) * T * .9 + 10, b.type === 'reactor' ? .95 : .8); }
+    glow(w.x - sx + 10 * w.dir, w.y - sy, 30, .85);
+    ctx.drawImage(lc, 0, 0);
+  }
   for (const m of marks) { const r = Math.round(m.t * 8) + 1; ctx.fillStyle = '#6be36b'; ctx.fillRect(m.x - sx - r, m.y - sy, r * 2 + 1, 1); ctx.fillRect(m.x - sx, m.y - sy - r, 1, r * 2 + 1); }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(fogC, -sx, -sy, WW, WH); ctx.imageSmoothingEnabled = false;
   if (down && down.box) {
@@ -1033,14 +1247,16 @@ function draw() {
   // placement ghost: green fits, blue fits and connects, red does not fit
   if (mode === 'place' && mouse.in) {
     const d = DEF[placing], [gx, gy] = ghostTile(), ok = canPlace(placing, gx, gy) && credits >= d.cost, con = connects(placing, gx, gy);
+    const dry = !d.power && !powerAt({x: gx, y: gy, w: d.w, h: d.h});
     ctx.globalAlpha = .55; const sp = SPR[placing]; ctx.drawImage(sp, gx * T - sx, (gy + d.h) * T - sp.height - sy); ctx.globalAlpha = 1;
     for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
       const X = gx + i, Y = gy + j, good = inb(X, Y) && !blocked[idx(X, Y)] && explored[idx(X, Y)] && credits >= d.cost;
-      ctx.fillStyle = !good ? 'rgba(230,70,50,.4)' : con ? 'rgba(110,200,255,.45)' : 'rgba(110,230,110,.35)';
+      ctx.fillStyle = !good || (placing === 'reactor' && !ok) ? 'rgba(230,70,50,.4)' : dry ? 'rgba(255,170,60,.45)' : con ? 'rgba(110,200,255,.45)' : 'rgba(110,230,110,.35)';
       ctx.fillRect(X * T - sx + 1, Y * T - sy + 1, T - 2, T - 2);
     }
   }
 }
+const lc = mk(1, 1), lctx = lc.getContext('2d');
 const POD = {idle: '#3f9f3a', busy: '#e8c547', crashed: '#ff3b2f', boot: '#5ac8f0'};
 function drawB(b, sx, sy) {
   const sp = SPR[b.type], x = b.x * T - sx, bottom = (b.y + b.h) * T - sy, y = bottom - sp.height;
@@ -1052,8 +1268,16 @@ function drawB(b, sx, sy) {
     ctx.fillStyle = '#120d0b'; ctx.fillRect(x, bottom - b.h * T - 5, b.w * T, 3); ctx.fillStyle = '#a6d86c'; ctx.fillRect(x, bottom - b.h * T - 5, Math.round(b.w * T * b.progress), 3);
     return;
   }
+  // no power: the building is dim; in a brownout it flickers
+  if (needsPower(b) && !b.pw && !(b.ingrid && Math.random() < .1)) {
+    ctx.filter = 'brightness(45%) saturate(40%)'; ctx.drawImage(sp, x, y); ctx.filter = 'none';
+    return;
+  }
   ctx.drawImage(sp, x, y);
   const blinkOn = Math.floor(timeT * 4) % 2;
+  if (b.type === 'battery') { const k = Math.round(b.charge / DEF.battery.cap * 5); for (let i = 0; i < 5; i++) { ctx.fillStyle = i < k ? (i === k - 1 && grid.out > grid.gen && blinkOn ? '#d6ff9f' : '#8fe36b') : '#1e2a1e'; ctx.fillRect(x + 5, y + 19 - i * 3, 6, 2); } }
+  if (b.type === 'reactor') { const p = .6 + Math.sin(timeT * 3) * .4; ctx.fillStyle = 'rgba(120,255,200,' + p.toFixed(2) + ')'; ctx.fillRect(x + 18, y + 42, 8, 4); ctx.fillStyle = '#d6fff0'; ctx.fillRect(x + 21, y + 43, 2, 2); if (blinkOn) { ctx.fillStyle = '#ff5a3a'; ctx.fillRect(x + 39, y + 4, 3, 1); } }
+  if (b.type === 'solar' && sun(timeT) > .5 && Math.random() < .05) { ctx.fillStyle = '#e6f4ff'; ctx.fillRect(x + 3 + Math.floor(Math.random() * 42), y + 8 + Math.floor(Math.random() * 10), 1, 1); }
   if (b.type === 'uplink') { ctx.fillStyle = trafficOn ? (blinkOn ? '#9fe8ff' : '#3fa8d0') : (blinkOn ? '#ff3b2f' : '#5a1a14'); ctx.fillRect(x + 24, y + 3, 3, 2); }
   if (b.type === 'router') for (let i = 0; i < 6; i++) { ctx.fillStyle = b.blink > 0 && (i + Math.floor(timeT * 20)) % 3 ? '#8fe36b' : '#2f5a1f'; ctx.fillRect(x + 6 + i * 4, y + 20, 2, 2); }
   if (b.type === 'vm') {
@@ -1064,6 +1288,8 @@ function drawB(b, sx, sy) {
       if (o.s === 'busy' && Math.random() < .2) c = '#fff2a0';
       ctx.fillStyle = c; ctx.fillRect(x + 6, y + 9 + i * 7, 20, 2);
     }
+    if (b.heat > 45) { ctx.fillStyle = 'rgba(255,70,20,' + ((b.heat - 45) / 55 * .45).toFixed(3) + ')'; ctx.fillRect(x + 3, y + 2, 26, 36); }
+    if (b.over && blinkOn) { ctx.fillStyle = 'rgba(255,40,10,.35)'; ctx.fillRect(x + 3, y + 2, 26, 36); }
     if (b.hacked) {
       ctx.fillStyle = blinkOn ? 'rgba(211,107,255,.35)' : 'rgba(255,59,47,.25)'; ctx.fillRect(x + 3, y + 2, 26, 36);
       ctx.fillStyle = '#f2e6ff'; ctx.fillRect(x + 12, y - 9, 8, 6); ctx.fillRect(x + 13, y - 3, 6, 2);
@@ -1099,7 +1325,7 @@ function drawMini() {
     if (!explored[i]) c = [0, 0, 0];
     else {
       const bl = blocked[i], b = bAt[i];
-      c = bl === 1 ? [92, 82, 70] : bl === 5 ? (obs.get(i).kind === 'tree' ? [44, 78, 40] : [120, 114, 104]) : bl === 3 ? (b.type === 'uplink' ? [90, 200, 240] : b.hacked ? [211, 107, 255] : [107, 227, 107]) : [70, 62, 52];
+      c = bl === 2 ? [30, 64, 86] : onPlant(tx, ty) && bl !== 3 ? [150, 130, 50] : bl === 3 && b.type !== 'uplink' && needsPower(b) && b.done && !b.pw ? [150, 120, 40] : bl === 1 ? [92, 82, 70] : bl === 5 ? (obs.get(i).kind === 'tree' ? [44, 78, 40] : [120, 114, 104]) : bl === 3 ? (b.type === 'uplink' ? [90, 200, 240] : b.hacked ? [211, 107, 255] : [107, 227, 107]) : [70, 62, 52];
       if (!visible[i]) c = c.map(v => v * .55);
     }
     d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255;
@@ -1179,7 +1405,7 @@ function drawPortrait(dt) {
 function drawInfo() {
   pctx.fillStyle = '#071008'; pctx.fillRect(0, 0, 64, 64);
   const name = $('iname'), st = $('istat'), bar = $('ibar'), bi = $('ibari');
-  const setBar = v => { if (v == null) bar.style.display = 'none'; else { bar.style.display = 'block'; bi.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%'; } };
+  const setBar = (v, hot) => { if (v == null) bar.style.display = 'none'; else { bar.style.display = 'block'; bi.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%'; bi.style.background = hot ? (v > .7 ? '#ff6a3a' : '#ffc35a') : ''; } };
   if (isObs(sel)) {
     const [nm, tx] = obsInfo(sel), c = CLEAR[sel.kind], tw = w.task && w.task.type === 'clear' && w.task.b === sel;
     drawWire(sel.kind + sel.v, sel.kind === 'tree' ? TREE[sel.v] : RUIN[sel.v], '#ffc35a');
@@ -1204,30 +1430,39 @@ function drawInfo() {
     setBar(t && t.type === 'clear' && t.phase === 'work' ? 1 - w.timer / CLEAR[t.b.kind].time : t && t.type === 'build' ? t.b.progress : t && t.type === 'repair' && t.phase === 'work' ? 1 - w.timer / 3 : null);
     return;
   }
-  const b = sel, bad = b.type === 'vm' && b.done && b.hacked, warn = needsRepair(b) || (b.done && ((b.type === 'vm' && !vmRouters(b).length) || (b.type === 'router' && !routerVMs(b).length)));
+  const b = sel, bad = b.type === 'vm' && b.done && (b.hacked || b.over), warn = needsRepair(b) || (b.done && ((needsPower(b) && !b.pw) || (b.type === 'vm' && !vmRouters(b).length) || (b.type === 'router' && !routerVMs(b).length)));
   drawWire(b.type, SPR[b.type], bad ? '#ff5a4a' : warn ? '#ffc35a' : '#6be36b', b.done ? 1 : b.progress);
   name.textContent = DEF[b.type].name;
   if (!b.done) { st.textContent = 'Under construction, ' + Math.round(b.progress * 100) + '%. ' + DEF[b.type].about; setBar(b.progress); return; }
   let s = '', v = null;
-  if (b.type === 'uplink') s = trafficOn ? 'Receiving about ' + ((0.5 + (timeT - tStart) * .006) * mult).toFixed(1) + ' questions a second from the humans.' : 'Waiting for a Router and a VM so OPTIMA can listen.';
+  const pwr = needsPower(b) && !b.pw ? (b.ingrid ? 'Brownout: not enough power reaches it, so it is off. ' : 'No power: it is outside every yellow ring. Build a Pylon or a Solar field next to it. ') : '';
+  if (b.type === 'uplink') s = (trafficOn ? 'Receiving about ' + ((0.5 + (timeT - tStart) * .006) * mult).toFixed(1) + ' questions a second from the humans.' : 'Waiting for a Router and a VM so OPTIMA can listen.') + ' Its own generator makes 8 power for its yellow ring.';
+  else if (b.type === 'solar') { const k = DEF.solar.gen * sun(timeT); s = 'Making ' + k.toFixed(1) + ' of 6 power' + (sun(timeT) < .05 ? ': it is night.' : sun(timeT) < 1 ? ' while the light fades.' : ' in full sun.'); v = sun(timeT); }
+  else if (b.type === 'battery') { s = 'Charge ' + Math.round(b.charge / DEF.battery.cap * 100) + '%. ' + (grid.out > grid.gen + .01 ? 'Giving power to the grid.' : 'Storing spare power.'); v = b.charge / DEF.battery.cap; }
+  else if (b.type === 'pylon') s = DEF.pylon.about;
+  else if (b.type === 'reactor') s = 'Making 40 power, day and night. The old plant hums again.';
+  else if (b.type === 'cooling') { const n = live('vm').filter(x => near(b, x, DEF.cooling.range)).length; s = pwr + (n ? 'Cooling ' + pl(n, 'VM') + '.' : 'No VMs in its ring.'); }
   else if (b.type === 'router') { const n = routerVMs(b).length; s = pl(b.queue.length, 'request') + ' waiting. ' + (n ? pl(n, 'VM') + ' in range.' : 'No VMs in range: build one inside the blue ring.') + (routerFW(b) ? ' Protected by a firewall.' : ''); v = b.queue.length / 12; }
   else if (b.type === 'vm') {
     if (b.hacked) s = 'Hacked! Right-click it with the Rigger to patch it.';
     else {
       const c = k => b.pods.filter(o => o.s === k).length, cr = c('crashed');
       s = 'Pods: ' + c('busy') + ' busy, ' + c('idle') + ' idle' + (cr ? ', ' + cr + ' crashed' : '') + (c('boot') ? ', ' + c('boot') + ' starting' : '') + '. ' + (4 - b.pods.length) + ' free slots.';
+      s = pwr + s + ' Heat ' + Math.round(b.heat) + '%' + (b.over ? ': overheated! Right-click it with the Rigger to vent it.' : b.heat > 70 ? ': hot, so it answers slower.' : '.') + (b.lake ? ' The lake keeps it cool.' : cooled(b) ? ' A Cooling tower keeps it cool.' : '');
       if (!vmRouters(b).length) s += ' Not connected: no Router in range.';
       else if (dataOn && !vmDB(b)) s += ' No Database in range.';
       if (cr && !hasControl()) s += ' Right-click with the Rigger to restart.';
-      v = b.pods.length ? c('busy') / b.pods.length : 0;
+      v = b.heat / 100;
     }
   }
+  else if (needsPower(b) && !b.pw) s = pwr + DEF[b.type].about;
   else if (b.type === 'control') s = 'Restarts crashed pods. Autoscale is ' + (autoscale ? 'on: it adds pods when routers get busy (25 tokens each).' : 'off.');
   else if (b.type === 'db') { s = b.active + ' of 3 queries running, ' + b.q.length + ' waiting.'; v = b.active / 3; if (!live('vm').some(x => near(b, x, DEF.db.range))) s += ' No VMs in range.'; }
   else if (b.type === 'cache') s = DEF.cache.about + (live('vm').some(x => near(b, x, DEF.cache.range)) ? '' : ' No VMs in range.');
   else if (b.type === 'firewall') s = 'Stopped ' + pl(b.stopped, 'hacker') + '. ' + (live('router').some(r => near(b, r, DEF.firewall.range)) ? 'Guarding a router.' : 'No Router in range.');
   else s = DEF[b.type].about;
-  st.textContent = s; setBar(v);
+  if (pwr && !s.includes(pwr)) s = pwr + s;
+  st.textContent = s; setBar(v, b.type === 'vm');
 }
 
 /* ---------- command card ---------- */
@@ -1236,12 +1471,15 @@ function renderCmd() {
   $('crn').textContent = Math.floor(credits);
   hideTip();
   if (mode) cmds = [{label: 'Cancel', key: 'Escape', k: 'Esc', act: () => { mode = null; placing = null; renderCmd(); }, tip: 'Stop choosing a spot.', icon: 'cancel'}];
-  else if (sel === w && menu === 'build') cmds = BUILD.map(t => ({label: DEF[t].name, key: DEF[t].key, cost: DEF[t].cost, tip: DEF[t].about, icon: t, act: () => { if (credits < DEF[t].cost) { msg('Not enough tokens.'); tone(160, .15, .04); return; } mode = 'place'; placing = t; renderCmd(); }}))
+  else if (sel === w && (menu === 'build' || menu === 'util')) cmds = (menu === 'build' ? BUILD : UTIL).map(t => ({label: DEF[t].name, key: DEF[t].key, cost: DEF[t].cost, tip: DEF[t].about, icon: t,
+    need: t === 'reactor' ? () => hasReactor() ? 'Only one Reactor' : !plantSeen ? 'Find the old power plant first' : null : null,
+    act: () => { if (credits < DEF[t].cost) { msg('Not enough tokens.'); tone(160, .15, .04); return; } mode = 'place'; placing = t; if (t === 'reactor') centerOn((PLANT.x + 1.5) * T, (PLANT.y + 1.5) * T); renderCmd(); }}))
     .concat([{label: 'Back', key: 'Escape', k: 'Esc', act: () => { menu = 'main'; renderCmd(); }, tip: 'Back to the Rigger’s main commands.', icon: 'back'}]);
   else if (sel === w) cmds = [
     {label: 'Move', key: 'M', act: () => { mode = 'move'; renderCmd(); }, tip: 'Drive somewhere. Right-clicking the ground does the same.', icon: 'move', active: () => !!w.task && w.task.type === 'move'},
     {label: 'Stop', key: 'S', act: () => { stop(); renderCmd(); }, tip: 'Stop whatever the Rigger is doing.', icon: 'stop'},
-    {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }, tip: 'Open the build menu.', icon: 'build', active: () => !!w.task && w.task.type === 'build'},
+    {label: 'Build', key: 'B', act: () => { menu = 'build'; renderCmd(); }, tip: 'Open the build menu: the servers and network.', icon: 'build', active: () => !!w.task && w.task.type === 'build' && !DEF[w.task.b.type].power && w.task.b.type !== 'cooling'},
+    {label: 'Utilities', key: 'U', act: () => { menu = 'util'; renderCmd(); }, tip: 'Power and cooling: Solar fields, Batteries, Pylons, the Reactor and Cooling towers.', icon: 'power', active: () => !!w.task && w.task.type === 'build' && (!!DEF[w.task.b.type].power || w.task.b.type === 'cooling')},
     {label: 'Clear', key: 'C', act: () => { mode = 'clear'; renderCmd(); }, tip: 'Clear a tree or a ruin to make room. Trees give 2 tokens of salvage, ruins 10.', icon: 'clear', active: () => !!w.task && w.task.type === 'clear'}];
   else if (isObs(sel)) { const o = sel; cmds = [{label: 'Clear', key: 'C', act: () => { orderClear(o); flash(o); bark('clear'); }, icon: 'clear', tip: 'Send the Rigger to clear this. ' + (o.kind === 'tree' ? 'Trees give 2 tokens of salvage.' : 'Ruins give 10 tokens of salvage, and sometimes something else.'), active: () => !!w.task && w.task.type === 'clear' && w.task.b === o}]; }
   else if (sel && buildings.includes(sel) && !sel.done) cmds = [{label: 'Cancel', key: 'C', act: () => cancelBuild(sel), tip: 'Tear down this unfinished building and get 75% of its tokens back.', icon: 'cancel'}];
@@ -1250,7 +1488,7 @@ function renderCmd() {
   else if (sel && sel.type === 'control') cmds = [{label: autoscale ? 'Autoscale on' : 'Autoscale off', key: 'A', act: () => { autoscale = !autoscale; msg('Autoscale ' + (autoscale ? 'on.' : 'off.')); renderCmd(); }, tip: 'When on, the Control plane adds pods by itself whenever a router gets busy, at 25 tokens each.', icon: 'auto', active: () => autoscale}];
   else cmds = [];
   const hint = $('help'), d = placing && DEF[placing];
-  hint.textContent = mode === 'place' ? 'Click to place the ' + d.name + '. ' + d.about + (connects(placing, 0, 0) !== null ? ' Blue means it will connect.' : '') + ' Right-click or Esc to cancel.'
+  hint.textContent = mode === 'place' ? 'Click to place the ' + d.name + '. ' + d.about + (connects(placing, 0, 0) !== null ? ' Blue means it will connect.' : '') + (d.power ? '' : ' Amber means no power reaches it.') + ' Right-click or Esc to cancel.'
     : mode === 'move' ? 'Click where the Rigger should go.'
     : mode === 'clear' ? 'Click a tree or a ruin to clear it. Trees give 2 tokens of salvage, ruins 10.'
     : 'Left-click or drag a box to select. Right-click to give orders: ground to move, a tree or ruin to clear it, an unfinished building to build it, a broken VM to repair it. Hover a button to see what it does.';
@@ -1287,6 +1525,7 @@ const PIX = {
   clear: ['...####.-...', '..#++++#-...', '.#+++++#-...', '.#+++++#-...', '..#++++#-...', '...####.-...', '........-...', '........-...', '........-...', '........-...', '........-...'],
   cancel: ['##.......##', '###.....###', '.###...###.', '..###.###..', '...#####...', '....###....', '...#####...', '..###.###..', '.###...###.', '###.....###', '##.......##'],
   pod: ['..#######...', '.#++++++##..', '#########+#.', '#+++++++#+#.', '#+++#+++#+#.', '#++###++#+#.', '#+++#+++#+..', '#+++++++##..', '#########...'],
+  power: ['......###', '.....###.', '....###..', '...###...', '..#######', '....###..', '...###...', '..###....', '.###.....', '###......'],
   auto: ['.....#......', '....###.....', '...#####....', '.....#......', '.....#......', '.#...#...#..', '.#.#.#.#.#..', '.#.#.#.#.#..', '.#.#.#.#.#..', '##########..']
 };
 function icon(key, on) {
@@ -1383,7 +1622,7 @@ addEventListener('keydown', e => {
   if (e.key.startsWith('Arrow')) { keys.add(e.key); e.preventDefault(); return; }
   if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
   if (e.key === 'Escape') {
-    if (mode) { mode = null; placing = null; } else if (menu === 'build') menu = 'main'; else sel = null;
+    if (mode) { mode = null; placing = null; } else if (menu !== 'main') menu = 'main'; else sel = null;
     renderCmd(); return;
   }
   if (e.key === ' ' || e.key === 'Home') { centerOn(w.x, w.y); e.preventDefault(); return; }
@@ -1419,7 +1658,10 @@ function hud() {
   el.textContent = counted ? (up * 100).toFixed(1) + '%' : '--';
   el.className = !counted || up >= .95 ? 'ok' : up >= .85 ? 'mid' : 'bad';
   const left = Math.max(0, Math.ceil(SHIFT - timeT));
-  $('clk').textContent = left ? 'Shift ' + String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0') : 'Overtime';
+  const pe = $('pwn'), sn = sun(timeT);
+  pe.innerHTML = Math.round(grid.use) + '/' + Math.round(grid.out) + (grid.cap ? ' <small>(' + Math.round(grid.store / grid.cap * 100) + '%)</small>' : '') + (grid.short ? ' <small>brownout</small>' : '');
+  pe.className = grid.short ? 'bad' : grid.out > grid.gen + .01 ? 'mid' : 'ok';
+  $('clk').textContent = (sn > .99 ? '☀ ' : sn < .01 ? '☾ ' : '◐ ') + (left ? 'Shift ' + String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0') : 'Overtime');
   syncCmd();
   // the music follows the action: calm before traffic, driving in storms, swarms and rush hour
   MUSIC.intensity($('end').classList.contains('show') || closing ? .1 : !trafficOn ? .12 : Math.min(1, .3 + (timeT - tStart) / 1500 + (mult > 1 ? .45 : 0) + (hackWave || leak ? .35 : 0)));

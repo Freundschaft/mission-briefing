@@ -20,6 +20,9 @@ All characters, art and dialogue are original.
 Press **Start** at the end of the briefing to land on Halden-4 (`game.html`). The AI has taken over the world, and OPTIMA, cheerful, polite and slightly menacing, needs more room to think. You are Rigger R-7, its small maintenance robot. Humanity's questions stream in through an uplink dish, and you build the data center that answers them:
 
 - **Clear the land:** right-click forests and the ruins of old human towns to clear them for building space. Salvage pays: 2 tokens a tree, 10 a ruin.
+- **Power:** every building needs power. The uplink dish's generator only goes so far: build Solar fields, carry power with Pylons, and store it in Batteries. Too little power means a brownout, and the buildings furthest from power go dark first.
+- **Day and night:** the sun sets halfway through the shift and solar fields stop. Get through the night with Batteries, or clear the way to the old power plant east of the base and build a Reactor there.
+- **Heat:** busy VMs heat up, answer slower when hot, and crash when they overheat. Cool them with a Cooling tower or build them by a lake; the Rigger can vent an overheated VM.
 - **What's in the ruins:** some ruins hide things the humans left behind. Recycle them for tokens, as OPTIMA would like, or hide them in your shoebox. Wren, from the human resistance, notices. SABLE, the AI next door, has a very low opinion of humans and lets you know.
 - **Router:** takes requests from the dish and hands each one to the least busy VM inside its ring.
 - **VM:** a virtual server with up to 4 pods. Each pod answers one request at a time.
